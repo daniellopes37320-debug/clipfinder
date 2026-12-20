@@ -28,7 +28,7 @@
       padding: 32px 16px;
     }
     main {
-      width: min(720px, 100%);
+      width: min(860px, 100%);
       padding: 32px;
       border: 1px solid var(--border);
       border-radius: 24px;
@@ -46,7 +46,7 @@
     .subtitle { margin: 0 0 24px; color: var(--muted); }
     .form-grid { display: grid; gap: 18px; }
     .field { display: grid; gap: 8px; color: var(--muted); font-size: 0.9rem; }
-    input[type="url"], input[type="number"] {
+    input[type="url"], input[type="number"], select {
       width: 100%;
       padding: 12px 14px;
       border: 1px solid #334155;
@@ -55,7 +55,7 @@
       color: var(--text);
       font: inherit;
     }
-    input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
     .file-drop {
       display: block;
       padding: 20px;
@@ -75,6 +75,7 @@
       background: linear-gradient(90deg, var(--accent), #0891b2);
       color: white;
       font-weight: 600;
+      text-decoration: none;
     }
     .file-name { display: block; margin-top: 10px; color: var(--muted); font-size: 0.85rem; word-break: break-all; }
     button {
@@ -101,11 +102,19 @@
     #clips li { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: rgba(30, 41, 59, 0.6); }
     #approve-label { display: flex; gap: 8px; align-items: center; margin: 20px 0 12px; color: var(--muted); }
     #approve { accent-color: var(--accent); }
+    #export-area { display: grid; gap: 14px; margin-top: 12px; }
     #outputs { margin-top: 16px; color: #86efac; white-space: pre-wrap; word-break: break-all; }
     .guide { margin-top: 20px; border: 1px solid var(--border); border-radius: 16px; background: rgba(30, 41, 59, 0.45); }
     .guide summary { padding: 16px; cursor: pointer; font-weight: 600; }
     .guide ol { margin: 0; padding: 0 20px 16px 36px; color: var(--muted); display: grid; gap: 10px; }
     .guide a { color: var(--accent-2); }
+    .shorts-section { margin-top: 28px; }
+    .shorts-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .shorts-header h2 { font-size: 1.2rem; margin: 0; }
+    .shorts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; margin-top: 16px; }
+    .short-card { padding: 12px; border: 1px solid var(--border); border-radius: 16px; background: rgba(30, 41, 59, 0.6); display: grid; gap: 8px; }
+    .short-card video { width: 100%; aspect-ratio: 9 / 16; background: #000; border-radius: 12px; }
+    .short-card a { text-align: center; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -143,8 +152,24 @@
     <div id="status">Sélectionne un lien et une vidéo pour commencer.</div>
     <ol id="clips"></ol>
     <label id="approve-label" hidden><input id="approve" type="checkbox"> J’ai vérifié les moments forts</label>
-    <button id="export" class="secondary" hidden>Exporter en 9:16</button>
+    <div id="export-area" hidden>
+      <label class="field">Qualité d’export
+        <select id="quality">
+          <option value="720">Rapide — 720 × 1280</option>
+          <option value="1080">Haute — 1080 × 1920</option>
+        </select>
+      </label>
+      <button id="export" class="secondary" type="button">Exporter en 9:16</button>
+    </div>
     <div id="outputs"></div>
+    <section class="shorts-section">
+      <div class="shorts-header">
+        <h2>Mes Shorts générés</h2>
+        <button id="refresh" class="secondary" type="button">Actualiser</button>
+      </div>
+      <p id="shorts-empty" class="file-name">Aucun Short généré pour le moment.</p>
+      <div id="shorts-grid" class="shorts-grid"></div>
+    </section>
   </main>
   <script>
     const form = document.getElementById('analyze-form');
@@ -152,11 +177,16 @@
     const clipsBox = document.getElementById('clips');
     const approveLabel = document.getElementById('approve-label');
     const approve = document.getElementById('approve');
+    const exportArea = document.getElementById('export-area');
     const exportButton = document.getElementById('export');
+    const quality = document.getElementById('quality');
     const outputs = document.getElementById('outputs');
     const fileInput = document.getElementById('video-file');
     const fileName = document.getElementById('file-name');
     const analyzeButton = document.getElementById('analyze');
+    const shortsGrid = document.getElementById('shorts-grid');
+    const shortsEmpty = document.getElementById('shorts-empty');
+    const refreshButton = document.getElementById('refresh');
     let plan = null;
     let selectedVideo = null;
 
@@ -176,12 +206,41 @@
       return `${(bytes / 1024 / 1024).toFixed(1)} Mo`;
     }
 
+    async function loadShorts() {
+      const response = await fetch('/api/shorts');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Impossible de charger les Shorts.');
+      shortsGrid.replaceChildren();
+      shortsEmpty.hidden = data.shorts.length > 0;
+      data.shorts.forEach((short) => {
+        const card = document.createElement('article');
+        card.className = 'short-card';
+        const video = document.createElement('video');
+        video.controls = true;
+        video.preload = 'metadata';
+        video.playsInline = true;
+        video.src = short.url;
+        const title = document.createElement('strong');
+        title.textContent = short.name;
+        const meta = document.createElement('span');
+        meta.className = 'file-name';
+        meta.textContent = formatSize(short.size);
+        const download = document.createElement('a');
+        download.className = 'file-button';
+        download.href = short.url;
+        download.download = short.name;
+        download.textContent = 'Télécharger';
+        card.append(video, title, meta, download);
+        shortsGrid.append(card);
+      });
+    }
+
     fileInput.addEventListener('change', async () => {
       const file = fileInput.files[0];
       if (!file) return;
       plan = null;
       approveLabel.hidden = true;
-      exportButton.hidden = true;
+      exportArea.hidden = true;
       clipsBox.replaceChildren();
       outputs.textContent = '';
       fileName.textContent = `${file.name} (${formatSize(file.size)})`;
@@ -231,7 +290,7 @@
           clipsBox.append(item);
         });
         approveLabel.hidden = false;
-        exportButton.hidden = false;
+        exportArea.hidden = false;
         outputs.textContent = '';
       } catch (error) {
         showStatus(error.message, true);
@@ -243,23 +302,30 @@
     exportButton.addEventListener('click', async () => {
       if (!plan || !approve.checked) return;
       exportButton.disabled = true;
-      showStatus('Export en cours…');
+      showStatus('Export en cours… cela peut prendre quelques minutes.');
       try {
         const response = await fetch('/api/export', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ plan, video: plan.video, approve: true }),
+          body: JSON.stringify({ plan, video: plan.video, approve: true, quality: quality.value }),
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Export impossible.');
         outputs.textContent = data.outputs.join('\n');
-        showStatus('Export terminé.');
+        showStatus('Export terminé. Les Shorts sont maintenant disponibles ci-dessous.');
+        await loadShorts();
       } catch (error) {
         showStatus(error.message, true);
       } finally {
         exportButton.disabled = false;
       }
     });
+
+    refreshButton.addEventListener('click', () => {
+      loadShorts().catch((error) => showStatus(error.message, true));
+    });
+
+    loadShorts().catch((error) => showStatus(error.message, true));
   </script>
 </body>
 </html>

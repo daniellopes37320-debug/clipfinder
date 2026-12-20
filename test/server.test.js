@@ -5,9 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { createServer } from '../server.js';
 
-test('serveur local : page, upload, analyse et validation avant export', async () => {
+test('serveur local : page, upload, analyse, lecteur et validation avant export', async () => {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'clipfinder-test-'));
+  const uploadDir = path.join(tempDir, 'uploads');
+  const shortsDir = path.join(tempDir, 'shorts');
   let exportCalled = false;
+  let receivedQuality = null;
   const server = createServer({
     analyze: async () => ({
       plan: { video: '/tmp/source.mp4', clips: [] },
@@ -15,12 +18,13 @@ test('serveur local : page, upload, analyse et validation avant export', async (
       clips: [],
       notice: '',
     }),
-    exportVideo: async () => {
+    exportVideo: async ({ quality }) => {
       exportCalled = true;
+      receivedQuality = quality;
       return ['short-1.mp4'];
     },
-    uploadDir: path.join(tempDir, 'uploads'),
-    shortsDir: path.join(tempDir, 'shorts'),
+    uploadDir,
+    shortsDir,
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -31,6 +35,7 @@ test('serveur local : page, upload, analyse et validation avant export', async (
     assert.match(html, /ClipFinder/);
     assert.match(html, /type="file"/);
     assert.match(html, /Google Takeout/);
+    assert.match(html, /Mes Shorts générés/);
     const upload = await fetch(`${base}/api/upload?name=${encodeURIComponent('ma video.mp4')}`, {
       method: 'POST',
       body: Buffer.from('fake video'),
@@ -46,6 +51,16 @@ test('serveur local : page, upload, analyse et validation avant export', async (
     });
     assert.equal(analyzed.status, 200);
     assert.equal((await analyzed.json()).mode, 'local');
+    await fs.mkdir(shortsDir, { recursive: true });
+    await fs.writeFile(path.join(shortsDir, 'short-1.mp4'), 'fake short');
+    const shorts = await fetch(`${base}/api/shorts`);
+    assert.equal(shorts.status, 200);
+    const shortsData = await shorts.json();
+    assert.equal(shortsData.shorts.length, 1);
+    assert.equal(shortsData.shorts[0].url, '/media/shorts/short-1.mp4');
+    const media = await fetch(`${base}/media/shorts/short-1.mp4`, { headers: { range: 'bytes=0-4' } });
+    assert.equal(media.status, 206);
+    assert.equal(await media.text(), 'fake ');
     const rejected = await fetch(`${base}/api/export`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -56,10 +71,11 @@ test('serveur local : page, upload, analyse et validation avant export', async (
     const approved = await fetch(`${base}/api/export`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ plan: { clips: [] }, video: uploaded.path, approve: true }),
+      body: JSON.stringify({ plan: { clips: [] }, video: uploaded.path, approve: true, quality: '720' }),
     });
     assert.equal(approved.status, 200);
     assert.equal(exportCalled, true);
+    assert.equal(receivedQuality, '720');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await fs.rm(tempDir, { recursive: true, force: true });
