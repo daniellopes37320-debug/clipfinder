@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { extractVideoId, fetchTranscript, probeVideo } from './lib/video.js';
-import { askAiHighlights, findHighlights } from './lib/highlights.js';
+import { analyzeVideo } from './lib/analyze.js';
 import { exportClips } from './lib/export.js';
 
 function option(args, name, fallback = null) {
@@ -43,40 +42,8 @@ async function main() {
     const count = Number(option(args, 'count', '3'));
     if (!url) throw new Error('Option --url requise.');
     if (!video) throw new Error('Option --video requise pour lire la durée et les dimensions de la source.');
-    const videoId = extractVideoId(url);
-    if (!videoId) throw new Error('Lien YouTube invalide.');
-    const info = await probeVideo(video);
-    let segments;
-    try {
-      segments = await fetchTranscript(videoId);
-    } catch (error) {
-      throw new Error(`${error.message} La vidéo YouTube doit avoir des sous-titres.`);
-    }
-    let mode = 'local';
-    let clips;
-    if (process.env.MISTRAL_API_KEY) {
-      try {
-        clips = await askAiHighlights(segments, info.duration, target, count);
-        mode = 'mistral';
-      } catch (error) {
-        console.warn(`IA indisponible (${error.message}) ; analyse locale utilisée.`);
-        clips = findHighlights(segments, info.duration, target, count);
-      }
-    } else {
-      clips = findHighlights(segments, info.duration, target, count);
-    }
-    if (!clips.length) throw new Error('Aucun moment fort proposé. Essaie une durée plus courte ou une vidéo plus longue.');
-    const plan = {
-      version: 1,
-      video: path.resolve(video),
-      videoId,
-      duration: info.duration,
-      width: info.width,
-      height: info.height,
-      targetDuration: target,
-      mode,
-      clips,
-    };
+    const { plan, mode, clips, notice } = await analyzeVideo({ url, video, target, count });
+    if (notice) console.warn(notice);
     await fs.writeFile(output, `${JSON.stringify(plan, null, 2)}\n`);
     console.log(`Analyse ${mode === 'mistral' ? 'IA' : 'locale'} — ${clips.length} moment(s) proposé(s).`);
     clips.forEach((clip, index) => console.log(`${index + 1}. ${formatTime(clip.start)} → ${formatTime(clip.end)} | ${clip.title}`));
