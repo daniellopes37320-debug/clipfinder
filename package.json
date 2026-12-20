@@ -1,19 +1,20 @@
 {
   "name": "clipfinder",
-  "version": "1.0.0",
-  "description": "Colle un lien YouTube, trouve les meilleurs moments pour faire des Shorts.",
+  "version": "2.0.0",
+  "description": "Script local pour proposer et exporter des Shorts 9:16 depuis une vidéo YouTube autorisée.",
   "type": "module",
-  "main": "server.js",
+  "bin": {
+    "clipfinder": "./clipfinder.js"
+  },
   "scripts": {
-    "start": "node server.js",
-    "check": "node --check server.js && node --check analysis.js && node --check cut.js && node --check publish.js && node --check reframe.js && node --check audio.js && node --check captions.js && node --check heuristic.js && node --check meta.js && node --check keywords.js && node --check env.js && node --check cleanup.js && node --check titles.js && node --check settings.js && node --check lang.js && node --check http.js",
+    "start": "node clipfinder.js",
+    "check": "node --check clipfinder.js && node --check lib/video.js && node --check lib/highlights.js && node --check lib/export.js",
     "test": "node --test"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
-    "express": "^4.19.2",
     "youtube-transcript": "^1.2.1"
   }
 }
