@@ -1,7 +1,7 @@
 {
   "name": "clipfinder",
-  "version": "2.1.0",
-  "description": "Application web locale et CLI pour proposer et exporter des Shorts 9:16 depuis une vidéo YouTube autorisée.",
+  "version": "2.2.0",
+  "description": "Application web locale avec sélecteur de fichier pour proposer et exporter des Shorts 9:16 depuis une vidéo YouTube autorisée.",
   "type": "module",
   "bin": {
     "clipfinder": "./clipfinder.js"
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server.js",
     "cli": "node clipfinder.js",
-    "check": "node --check clipfinder.js && node --check server.js && node --check lib/analyze.js && node --check lib/video.js && node --check lib/highlights.js && node --check lib/export.js",
+    "check": "node --check clipfinder.js && node --check server.js && node --check lib/analyze.js && node --check lib/video.js && node --check lib/highlights.js && node --check lib/export.js && node --check lib/upload.js",
     "test": "node --test"
   },
   "engines": {
