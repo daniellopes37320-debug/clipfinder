@@ -102,6 +102,10 @@
     #approve-label { display: flex; gap: 8px; align-items: center; margin: 20px 0 12px; color: var(--muted); }
     #approve { accent-color: var(--accent); }
     #outputs { margin-top: 16px; color: #86efac; white-space: pre-wrap; word-break: break-all; }
+    .guide { margin-top: 20px; border: 1px solid var(--border); border-radius: 16px; background: rgba(30, 41, 59, 0.45); }
+    .guide summary { padding: 16px; cursor: pointer; font-weight: 600; }
+    .guide ol { margin: 0; padding: 0 20px 16px 36px; color: var(--muted); display: grid; gap: 10px; }
+    .guide a { color: var(--accent-2); }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -126,6 +130,16 @@
       </label>
       <button id="analyze" class="primary" type="submit">Analyser la vidéo</button>
     </form>
+    <details class="guide">
+      <summary>Exporter mes propres vidéos YouTube</summary>
+      <ol>
+        <li>Ouvre <a href="https://studio.youtube.com/" target="_blank" rel="noreferrer">YouTube Studio</a> avec le compte de ta chaîne.</li>
+        <li>Pour télécharger tes propres vidéos, passe par les options d’export de ta chaîne ou par <a href="https://takeout.google.com/" target="_blank" rel="noreferrer">Google Takeout</a>.</li>
+        <li>Dans Google Takeout, sélectionne uniquement YouTube, puis suis les étapes d’export.</li>
+        <li>Extrais le fichier ZIP reçu et choisis une vidéo MP4 avec le bouton « Choisir une vidéo ».</li>
+      </ol>
+      <p class="file-name">Ces options concernent uniquement ta propre chaîne ou des vidéos dont tu as l’autorisation.</p>
+    </details>
     <div id="status">Sélectionne un lien et une vidéo pour commencer.</div>
     <ol id="clips"></ol>
     <label id="approve-label" hidden><input id="approve" type="checkbox"> J’ai vérifié les moments forts</label>

@@ -1,6 +1,6 @@
 {
   "name": "clipfinder",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Application web locale avec sélecteur de fichier pour proposer et exporter des Shorts 9:16 depuis une vidéo YouTube autorisée.",
   "type": "module",
   "bin": {
