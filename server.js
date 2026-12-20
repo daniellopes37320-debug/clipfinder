@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyzeVideo } from './lib/analyze.js';
 import { exportClips } from './lib/export.js';
+import { saveUpload } from './lib/upload.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const htmlPath = path.join(root, 'public', 'index.html');
@@ -22,7 +23,12 @@ async function readJson(req) {
   return JSON.parse(data || '{}');
 }
 
-export function createServer({ analyze = analyzeVideo, exportVideo = exportClips } = {}) {
+export function createServer({
+  analyze = analyzeVideo,
+  exportVideo = exportClips,
+  uploadDir = path.join(root, 'tmp', 'uploads'),
+  shortsDir = path.join(root, 'shorts'),
+} = {}) {
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://127.0.0.1');
@@ -30,6 +36,13 @@ export function createServer({ analyze = analyzeVideo, exportVideo = exportClips
         const html = await fs.readFile(htmlPath, 'utf8');
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
         res.end(html);
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/upload') {
+        const configuredGb = Number(process.env.MAX_UPLOAD_GB);
+        const maxBytes = configuredGb > 0 ? configuredGb * 1024 ** 3 : 4 * 1024 ** 3;
+        const uploaded = await saveUpload(req, { url, uploadDir, maxBytes });
+        sendJson(res, 201, uploaded);
         return;
       }
       if (req.method === 'POST' && url.pathname === '/api/analyze') {
@@ -47,7 +60,7 @@ export function createServer({ analyze = analyzeVideo, exportVideo = exportClips
         const outputs = await exportVideo({
           plan: body.plan,
           video: body.video || body.plan?.video,
-          outDir: path.join(root, 'shorts'),
+          outDir: shortsDir,
         });
         sendJson(res, 200, { outputs });
         return;

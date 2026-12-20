@@ -1,6 +1,6 @@
 # ClipFinder local
 
-Application web locale et CLI pour proposer 3 moments forts d’une vidéo YouTube autorisée, puis exporter des Shorts verticaux 9:16 avec ffmpeg. Le serveur écoute uniquement sur `127.0.0.1` et ne publie rien.
+Application web locale avec sélecteur de fichier et CLI pour proposer 3 moments forts d’une vidéo YouTube autorisée, puis exporter des Shorts verticaux 9:16 avec ffmpeg. Le serveur écoute uniquement sur `127.0.0.1` et ne publie rien.
 
 ## Prérequis
 
@@ -19,7 +19,9 @@ npm install
 npm start
 ```
 
-Ouvre `http://127.0.0.1:3000`, colle le lien YouTube et indique le chemin du fichier vidéo source. Après l’analyse, vérifie les moments proposés, coche la case de validation, puis lance l’export. Les vidéos sont écrites dans `shorts/`.
+Ouvre `http://127.0.0.1:3000`, colle le lien YouTube et clique sur **Choisir une vidéo** pour sélectionner le fichier source dans l’Explorateur. Le fichier est envoyé au serveur local et stocké dans `tmp/uploads`. Après l’analyse, vérifie les moments proposés, coche la case de validation, puis lance l’export. Les vidéos sont écrites dans `shorts/`.
+
+La taille maximale d’un upload est de 4 Go par défaut ; elle peut être réglée avec `MAX_UPLOAD_GB`.
 
 ## CLI
 
