@@ -1,6 +1,6 @@
-# ClipFinder CLI
+# ClipFinder local
 
-Script local pour proposer 3 moments forts d’une vidéo YouTube autorisée, puis exporter des Shorts verticaux 9:16 avec ffmpeg. Il ne télécharge pas la vidéo YouTube et ne publie rien : tu fournis toi-même le fichier source.
+Application web locale et CLI pour proposer 3 moments forts d’une vidéo YouTube autorisée, puis exporter des Shorts verticaux 9:16 avec ffmpeg. Le serveur écoute uniquement sur `127.0.0.1` et ne publie rien.
 
 ## Prérequis
 
@@ -13,23 +13,22 @@ Script local pour proposer 3 moments forts d’une vidéo YouTube autorisée, pu
 npm install
 ```
 
-## 1. Proposer les moments forts
+## Application web locale
+
+```bash
+npm start
+```
+
+Ouvre `http://127.0.0.1:3000`, colle le lien YouTube et indique le chemin du fichier vidéo source. Après l’analyse, vérifie les moments proposés, coche la case de validation, puis lance l’export. Les vidéos sont écrites dans `shorts/`.
+
+## CLI
 
 ```bash
 node clipfinder.js analyze --url "https://www.youtube.com/watch?v=VIDEO_ID" --video "/chemin/vers/ma-video.mp4" --duration 40
-```
-
-Le script lit la transcription YouTube, écrit `clipfinder-plan.json` et affiche 3 propositions. Aucune vidéo n’est exportée à cette étape.
-
-Vérifie le fichier `clipfinder-plan.json` et modifie si besoin les temps `start` et `end` de chaque clip.
-
-## 2. Exporter après validation
-
-```bash
 node clipfinder.js export --plan clipfinder-plan.json --video "/chemin/vers/ma-video.mp4" --out ./shorts --approve
 ```
 
-L’option `--approve` est obligatoire après relecture du plan. Les fichiers `short-1.mp4`, `short-2.mp4`, etc. sont recadrés au centre en 1080 × 1920.
+La commande `analyze` écrit `clipfinder-plan.json` sans exporter de vidéo. La commande `export` exige `--approve` après relecture du plan.
 
 ## Analyse locale ou IA
 
@@ -46,4 +45,4 @@ npm test
 
 ## Droits
 
-Utilise uniquement tes propres vidéos ou celles dont tu as l’autorisation. Le script ne gère pas la publication YouTube.
+Utilise uniquement tes propres vidéos ou celles dont tu as l’autorisation. L’application ne gère pas la publication YouTube.

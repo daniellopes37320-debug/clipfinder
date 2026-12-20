@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClipFinder local</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f5f5f5; color: #222; }
+    main { max-width: 760px; margin: 40px auto; padding: 24px; background: white; border-radius: 12px; }
+    label { display: block; margin: 16px 0; }
+    input[type="url"], input[type="text"], input[type="number"] { display: block; width: 100%; padding: 10px; margin-top: 6px; box-sizing: border-box; }
+    button { padding: 10px 16px; cursor: pointer; }
+    #status { margin: 20px 0; white-space: pre-wrap; }
+    #clips li { margin: 12px 0; }
+    #outputs { white-space: pre-wrap; margin-top: 16px; }
+    .error { color: #a40000; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>ClipFinder local</h1>
+    <p>Analyse une vidéo YouTube autorisée et exporte des Shorts verticaux 9:16.</p>
+    <form id="analyze-form">
+      <label>Lien YouTube
+        <input id="url" type="url" required placeholder="https://www.youtube.com/watch?v=...">
+      </label>
+      <label>Fichier vidéo source
+        <input id="video" type="text" required placeholder="/chemin/vers/ma-video.mp4">
+      </label>
+      <label>Durée visée en secondes
+        <input id="duration" type="number" min="15" max="90" value="40">
+      </label>
+      <button type="submit">Analyser</button>
+    </form>
+    <div id="status"></div>
+    <ol id="clips"></ol>
+    <label id="approve-label" hidden><input id="approve" type="checkbox"> J’ai vérifié les moments forts</label>
+    <button id="export" hidden>Exporter en 9:16</button>
+    <div id="outputs"></div>
+  </main>
+  <script>
+    const form = document.getElementById('analyze-form');
+    const statusBox = document.getElementById('status');
+    const clipsBox = document.getElementById('clips');
+    const approveLabel = document.getElementById('approve-label');
+    const approve = document.getElementById('approve');
+    const exportButton = document.getElementById('export');
+    const outputs = document.getElementById('outputs');
+    let plan = null;
+
+    function showStatus(message, isError = false) {
+      statusBox.textContent = message;
+      statusBox.className = isError ? 'error' : '';
+    }
+
+    function formatTime(seconds) {
+      const total = Math.max(0, Math.round(seconds));
+      const minutes = Math.floor(total / 60);
+      const rest = total % 60;
+      return `${minutes}:${String(rest).padStart(2, '0')}`;
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      showStatus('Analyse en cours…');
+      try {
+        const response = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            url: document.getElementById('url').value,
+            video: document.getElementById('video').value,
+            duration: Number(document.getElementById('duration').value),
+            count: 3,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Analyse impossible.');
+        plan = data.plan;
+        showStatus(`Analyse ${data.mode === 'mistral' ? 'IA' : 'locale'} : ${data.clips.length} moments proposés. ${data.notice || ''}`);
+        clipsBox.replaceChildren();
+        data.clips.forEach((clip) => {
+          const item = document.createElement('li');
+          item.textContent = `${formatTime(clip.start)} → ${formatTime(clip.end)} | ${clip.title}`;
+          clipsBox.append(item);
+        });
+        approveLabel.hidden = false;
+        exportButton.hidden = false;
+        outputs.textContent = '';
+      } catch (error) {
+        showStatus(error.message, true);
+      }
+    });
+
+    exportButton.addEventListener('click', async () => {
+      if (!plan || !approve.checked) return;
+      showStatus('Export en cours…');
+      try {
+        const response = await fetch('/api/export', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ plan, video: plan.video, approve: true }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Export impossible.');
+        outputs.textContent = data.outputs.join('\n');
+        showStatus('Export terminé.');
+      } catch (error) {
+        showStatus(error.message, true);
+      }
+    });
+  </script>
+</body>
+</html>
