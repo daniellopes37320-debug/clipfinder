@@ -1,6 +1,4 @@
 .env
-youtube-token.json
-logo.png
-node_modules
-output
-tmp
+node_modules/
+shorts/
+clipfinder-plan.json
