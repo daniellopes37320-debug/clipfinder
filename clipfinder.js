@@ -29,7 +29,7 @@ function formatTime(seconds) {
 function usage() {
   console.log(`Usage :
   node clipfinder.js analyze --url <lien-youTube> --video <fichier-source> [--duration 40] [--count 3] [--out clipfinder-plan.json]
-  node clipfinder.js export --plan clipfinder-plan.json --video <fichier-source> --out ./shorts --approve`);
+  node clipfinder.js export --plan clipfinder-plan.json --video <fichier-source> --out ./shorts --quality 720 --approve`);
 }
 
 async function main() {
@@ -57,8 +57,9 @@ async function main() {
     const plan = JSON.parse(await fs.readFile(planPath, 'utf8'));
     const video = option(args, 'video', plan.video);
     const outDir = option(args, 'out', './shorts');
+    const quality = option(args, 'quality', '720');
     if (!video) throw new Error('Option --video requise.');
-    const outputs = await exportClips({ plan, video, outDir });
+    const outputs = await exportClips({ plan, video, outDir, quality });
     outputs.forEach((output) => console.log(output));
     return;
   }

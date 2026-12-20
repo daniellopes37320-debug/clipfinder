@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { analyzeVideo } from './lib/analyze.js';
 import { exportClips } from './lib/export.js';
 import { saveUpload } from './lib/upload.js';
+import { listShorts, serveShort } from './lib/shorts.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const htmlPath = path.join(root, 'public', 'index.html');
@@ -38,6 +39,15 @@ export function createServer({
         res.end(html);
         return;
       }
+      if (req.method === 'GET' && url.pathname === '/api/shorts') {
+        sendJson(res, 200, { shorts: await listShorts(shortsDir) });
+        return;
+      }
+      if (req.method === 'GET' && url.pathname.startsWith('/media/shorts/')) {
+        const name = decodeURIComponent(url.pathname.slice('/media/shorts/'.length));
+        await serveShort(req, res, shortsDir, name);
+        return;
+      }
       if (req.method === 'POST' && url.pathname === '/api/upload') {
         const configuredGb = Number(process.env.MAX_UPLOAD_GB);
         const maxBytes = configuredGb > 0 ? configuredGb * 1024 ** 3 : 4 * 1024 ** 3;
@@ -61,6 +71,7 @@ export function createServer({
           plan: body.plan,
           video: body.video || body.plan?.video,
           outDir: shortsDir,
+          quality: body.quality || '720',
         });
         sendJson(res, 200, { outputs });
         return;
