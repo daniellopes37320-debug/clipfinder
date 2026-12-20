@@ -45,6 +45,15 @@ npm run check
 npm test
 ```
 
+## Exporter tes propres vidéos YouTube
+
+1. Ouvre [YouTube Studio](https://studio.youtube.com/) avec le compte de ta chaîne.
+2. Pour télécharger tes propres vidéos, utilise les options d’export de ta chaîne ou [Google Takeout](https://takeout.google.com/).
+3. Dans Google Takeout, sélectionne uniquement YouTube, puis suis les étapes d’export.
+4. Extrais le fichier ZIP reçu et choisis une vidéo MP4 avec le bouton **Choisir une vidéo** dans ClipFinder.
+
+Ces options concernent uniquement ta propre chaîne ou des vidéos dont tu as l’autorisation.
+
 ## Droits
 
 Utilise uniquement tes propres vidéos ou celles dont tu as l’autorisation. L’application ne gère pas la publication YouTube.

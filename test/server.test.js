@@ -30,6 +30,7 @@ test('serveur local : page, upload, analyse et validation avant export', async (
     const html = await home.text();
     assert.match(html, /ClipFinder/);
     assert.match(html, /type="file"/);
+    assert.match(html, /Google Takeout/);
     const upload = await fetch(`${base}/api/upload?name=${encodeURIComponent('ma video.mp4')}`, {
       method: 'POST',
       body: Buffer.from('fake video'),
