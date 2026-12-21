@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { makeTestServer } from '../test-support/helpers.js';
-import { aiNotice, geminiFetch, resetAiRateLimit } from '../lib/ai.js';
+import { aiNotice, geminiFetch, getAiModel, resetAiRateLimit } from '../lib/ai.js';
 import { generateVideoMetadata } from '../lib/metadata.js';
 import { loadSettings, setAiProvider, updateGeminiApiKey, updateMistralApiKey } from '../lib/settings.js';
 
@@ -35,6 +35,19 @@ function restoreEnv(snapshot) {
 function clearAiEnv() {
   for (const key of ENV_KEYS) delete process.env[key];
 }
+
+test('le modèle Gemini par défaut est disponible et reste configurable', () => {
+  const env = snapshotEnv();
+  clearAiEnv();
+  try {
+    process.env.AI_PROVIDER = 'gemini';
+    assert.equal(getAiModel(), 'gemini-3-flash-preview');
+    process.env.GEMINI_MODEL = 'modele-personnalise';
+    assert.equal(getAiModel(), 'modele-personnalise');
+  } finally {
+    restoreEnv(env);
+  }
+});
 
 test('Gemini reçoit la requête JSON et produit des métadonnées', async () => {
   const env = snapshotEnv();
@@ -96,6 +109,7 @@ test('une erreur Gemini est expliquée et utilise le repli local', async () => {
     assert.equal(result.mode, 'local');
     assert.match(result.notice, /Clé ou accès Gemini invalide/);
     assert.match(aiNotice({ provider: 'gemini', apiStatus: 404 }), /Modèle Gemini introuvable/);
+    assert.match(aiNotice({ provider: 'gemini', apiStatus: 503 }), /temporairement indisponible/);
   } finally {
     globalThis.fetch = originalFetch;
     restoreEnv(env);

@@ -42,7 +42,7 @@ Sous Windows, chaque clé est chiffrée avec **DPAPI** pour le compte utilisateu
 
 - `AI_PROVIDER` : `mistral` ou `gemini` (choix du fournisseur actif).
 - `MISTRAL_API_KEY` et `GEMINI_API_KEY` : une clé distincte par fournisseur.
-- `MISTRAL_MODEL`, `GEMINI_MODEL` et les délais `MISTRAL_TIMEOUT_MS`, `GEMINI_TIMEOUT_MS` sont facultatifs.
+- `MISTRAL_MODEL`, `GEMINI_MODEL` et les délais `MISTRAL_TIMEOUT_MS`, `GEMINI_TIMEOUT_MS` sont facultatifs. Par défaut, Gemini utilise `gemini-3-flash-preview` ; tu peux définir un autre modèle avec `GEMINI_MODEL`.
 
 Gemini propose un palier gratuit via **Google AI Studio**, selon les quotas et les conditions du compte ; crée ta clé dans cette console et vérifie les limites avant utilisation. Mistral peut demander un abonnement ou un budget API : une erreur **402 / code 2314** signifie qu’un budget est requis. Vérifie la facturation et les crédits dans ta console Mistral ; ce n’est pas un problème de stockage de la clé dans ClipFinder.
 
