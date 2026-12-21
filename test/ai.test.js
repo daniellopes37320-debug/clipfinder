@@ -43,7 +43,11 @@ test('timeout Mistral et repli local', async () => {
     process.env.MISTRAL_API_KEY = 'fake-key';
     process.env.MISTRAL_TIMEOUT_MS = '10';
     globalThis.fetch = (url, options) => new Promise((resolve, reject) => {
-      options.signal.addEventListener('abort', () => reject(new Error('timeout simulé')), { once: true });
+      const timer = setTimeout(() => reject(new Error('timeout simulé')), 50);
+      options.signal.addEventListener('abort', () => {
+        clearTimeout(timer);
+        reject(new Error('aborted'));
+      }, { once: true });
     });
     const result = await generateVideoMetadata({ excerpt: 'Extrait de test' });
     assert.equal(result.mode, 'local');
