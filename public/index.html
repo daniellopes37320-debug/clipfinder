@@ -24,12 +24,12 @@
       background: radial-gradient(circle at top left, #1e293b, var(--bg) 65%);
       display: flex;
       justify-content: center;
-      align-items: center;
+      align-items: flex-start;
       padding: 32px 16px;
     }
     main {
-      width: min(900px, 100%);
-      padding: 32px;
+      width: min(960px, 100%);
+      padding: 28px;
       border: 1px solid var(--border);
       border-radius: 24px;
       background: var(--card);
@@ -44,9 +44,16 @@
       color: transparent;
     }
     h2 { font-size: 1.2rem; margin: 0; }
-    .subtitle { margin: 0 0 24px; color: var(--muted); }
-    .form-grid { display: grid; gap: 18px; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); }
+    .section-title { margin: 22px 0 12px; font-size: 1rem; color: var(--text); }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
     .field { display: grid; gap: 8px; color: var(--muted); font-size: 0.9rem; }
+    .field-wide { grid-column: 1 / -1; }
+    #analyze { justify-self: start; min-width: 220px; }
+    .advanced-options { border: 1px solid var(--border); border-radius: 12px; background: rgba(30, 41, 59, 0.35); }
+    .advanced-options summary { padding: 12px 14px; cursor: pointer; color: var(--text); font-weight: 600; }
+    .advanced-options summary span { margin-left: 6px; color: var(--muted); font-weight: 400; }
+    .advanced-content { padding: 0 14px 14px; display: grid; gap: 12px; }
     input[type="url"], input[type="number"], input[type="password"], input[type="text"], select {
       width: 100%;
       padding: 12px 14px;
@@ -115,18 +122,34 @@
     #clip-preview-area, #metadata-area { margin-top: 20px; padding: 16px; border: 1px solid var(--border); border-radius: 16px; background: rgba(30, 41, 59, 0.45); display: grid; gap: 12px; }
     #clip-preview { width: min(260px, 100%); aspect-ratio: 9 / 16; background: #000; border-radius: 12px; }
     #metadata-output { margin: 0; color: var(--text); line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
-    .guide { margin-top: 20px; border: 1px solid var(--border); border-radius: 16px; background: rgba(30, 41, 59, 0.45); }
-    .guide summary { padding: 16px; cursor: pointer; font-weight: 600; }
-    .guide ol { margin: 0; padding: 0 20px 16px 36px; color: var(--muted); display: grid; gap: 10px; }
-    .guide a { color: var(--accent-2); }
-    .settings-content { padding: 0 16px 16px; display: grid; gap: 10px; }
+    .guide { margin-top: 14px; border: 1px solid var(--border); border-radius: 14px; background: rgba(30, 41, 59, 0.45); }
+    .guide summary { padding: 12px 14px; cursor: pointer; font-weight: 600; }
+    .settings-content { padding: 0 14px 14px; display: grid; gap: 10px; }
     .settings-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-    .shorts-section { margin-top: 28px; }
+    .library-title { margin: 24px 0 10px; }
+    .library-section { border: 1px solid var(--border); border-radius: 14px; background: rgba(30, 41, 59, 0.45); overflow: hidden; }
+    .library-section + .library-section { margin-top: 10px; }
+    .library-section summary { display: flex; align-items: center; gap: 10px; padding: 14px 16px; cursor: pointer; font-weight: 600; list-style: none; }
+    .library-section summary::-webkit-details-marker { display: none; }
+    .library-section summary::before { content: '▸'; color: var(--accent-2); }
+    .library-section[open] summary::before { content: '▾'; }
+    .summary-label { flex: 1; }
+    .category-count { min-width: 28px; padding: 2px 8px; border-radius: 999px; background: #334155; color: var(--text); font-size: 0.8rem; text-align: center; }
+    .library-content { padding: 0 16px 16px; }
     .shorts-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .shorts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; margin-top: 16px; }
-    .short-card { padding: 12px; border: 1px solid var(--border); border-radius: 16px; background: rgba(30, 41, 59, 0.6); display: grid; gap: 8px; }
+    .shorts-header p { margin: 0; }
+    .shorts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; margin-top: 14px; }
+    .short-card { padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: rgba(30, 41, 59, 0.6); display: grid; gap: 8px; }
     .short-card video { width: 100%; aspect-ratio: 9 / 16; background: #000; border-radius: 12px; }
     .short-card a, .short-card button { text-align: center; }
+    @media (max-width: 640px) {
+      body { padding: 16px 10px; }
+      main { padding: 20px 16px; border-radius: 18px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field-wide { grid-column: auto; }
+      #analyze { width: 100%; }
+      .shorts-header { align-items: flex-start; }
+    }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -156,42 +179,37 @@
       </div>
     </details>
 
+    <h2 class="section-title">Créer un Short</h2>
     <form id="analyze-form" class="form-grid">
       <label class="field">Lien YouTube
         <input id="url" type="url" required placeholder="https://www.youtube.com/watch?v=...">
       </label>
-      <div class="field">
+      <label class="field">Durée visée en secondes
+        <input id="duration" type="number" min="15" max="90" value="40">
+      </label>
+      <div class="field field-wide">
         <span>Vidéo source</span>
         <div class="file-drop">
           <input id="video-file" type="file" accept="video/*" hidden>
           <button id="choose-video" class="file-button" type="button">Choisir une vidéo</button>
           <span id="file-name" class="file-name">Aucun fichier sélectionné</span>
         </div>
-        <label class="field">Nom exact du fichier original
-          <input id="original-file-name" type="text" autocomplete="off" placeholder="ex. ma-video.mp4">
-        </label>
-        <div class="settings-actions">
-          <button id="delete-original" class="danger" type="button">Choisir le dossier parent</button>
-          <button id="confirm-delete-original" class="danger" type="button" hidden>Confirmer la suppression</button>
-        </div>
-        <span class="file-name">Chrome/Edge uniquement : choisis le dossier parent puis le nom exact du fichier. Sa copie ClipFinder reste gérée séparément.</span>
       </div>
-      <label class="field">Durée visée en secondes
-        <input id="duration" type="number" min="15" max="90" value="40">
-      </label>
-      <button id="analyze" class="primary" type="submit">Analyser la vidéo</button>
+      <details class="advanced-options field-wide">
+        <summary>Options avancées <span>Supprimer le fichier original</span></summary>
+        <div class="advanced-content">
+          <label class="field">Nom exact du fichier original
+            <input id="original-file-name" type="text" autocomplete="off" placeholder="ex. ma-video.mp4">
+          </label>
+          <div class="settings-actions">
+            <button id="delete-original" class="danger" type="button">Choisir le dossier parent</button>
+            <button id="confirm-delete-original" class="danger" type="button" hidden>Confirmer la suppression</button>
+          </div>
+          <span class="file-name">Chrome/Edge uniquement : choisis le dossier parent puis le nom exact du fichier. Sa copie ClipFinder reste gérée séparément.</span>
+        </div>
+      </details>
+      <button id="analyze" class="primary field-wide" type="submit">Analyser la vidéo</button>
     </form>
-
-    <details class="guide">
-      <summary>Exporter mes propres vidéos YouTube</summary>
-      <ol>
-        <li>Ouvre <a href="https://studio.youtube.com/" target="_blank" rel="noreferrer">YouTube Studio</a> avec le compte de ta chaîne.</li>
-        <li>Pour télécharger tes propres vidéos, passe par les options d’export de ta chaîne ou par <a href="https://takeout.google.com/" target="_blank" rel="noreferrer">Google Takeout</a>.</li>
-        <li>Dans Google Takeout, sélectionne uniquement YouTube, puis suis les étapes d’export.</li>
-        <li>Extrais le fichier ZIP reçu et choisis une vidéo MP4 avec le bouton « Choisir une vidéo ».</li>
-      </ol>
-      <p class="file-name">Ces options concernent uniquement ta propre chaîne ou des vidéos dont tu as l’autorisation.</p>
-    </details>
 
     <div id="status" role="status" aria-live="polite">Sélectionne un lien et une vidéo pour commencer.</div>
     <div id="operation-area" hidden>
@@ -220,22 +238,29 @@
     </div>
     <div id="outputs"></div>
 
-    <section class="shorts-section">
-      <div class="shorts-header">
-        <h2>Mes vidéos importées depuis ton PC</h2>
-        <button id="refresh-uploads" class="secondary" type="button">Actualiser</button>
+    <h2 class="section-title library-title">Bibliothèque</h2>
+    <details id="shorts-library" class="library-section">
+      <summary><span class="summary-label">Mes Shorts générés</span><span id="shorts-count" class="category-count">0</span></summary>
+      <div class="library-content">
+        <div class="shorts-header">
+          <p class="file-name">Tes exports verticaux 9:16.</p>
+          <button id="refresh" class="secondary" type="button">Actualiser</button>
+        </div>
+        <p id="shorts-empty" class="file-name">Aucun Short généré pour le moment.</p>
+        <div id="shorts-grid" class="shorts-grid"></div>
       </div>
-      <p id="uploads-empty" class="file-name">Aucune vidéo importée pour le moment.</p>
-      <div id="uploads-grid" class="shorts-grid"></div>
-    </section>
-    <section class="shorts-section">
-      <div class="shorts-header">
-        <h2>Mes Shorts générés</h2>
-        <button id="refresh" class="secondary" type="button">Actualiser</button>
+    </details>
+    <details id="uploads-library" class="library-section">
+      <summary><span class="summary-label">Mes vidéos importées</span><span id="uploads-count" class="category-count">0</span></summary>
+      <div class="library-content">
+        <div class="shorts-header">
+          <p class="file-name">Tes sources réutilisables depuis ton PC.</p>
+          <button id="refresh-uploads" class="secondary" type="button">Actualiser</button>
+        </div>
+        <p id="uploads-empty" class="file-name">Aucune vidéo importée pour le moment.</p>
+        <div id="uploads-grid" class="shorts-grid"></div>
       </div>
-      <p id="shorts-empty" class="file-name">Aucun Short généré pour le moment.</p>
-      <div id="shorts-grid" class="shorts-grid"></div>
-    </section>
+    </details>
   </main>
 
   <script>
@@ -254,9 +279,11 @@
     const analyzeButton = document.getElementById('analyze');
     const shortsGrid = document.getElementById('shorts-grid');
     const shortsEmpty = document.getElementById('shorts-empty');
+    const shortsCount = document.getElementById('shorts-count');
     const refreshButton = document.getElementById('refresh');
     const uploadsGrid = document.getElementById('uploads-grid');
     const uploadsEmpty = document.getElementById('uploads-empty');
+    const uploadsCount = document.getElementById('uploads-count');
     const refreshUploadsButton = document.getElementById('refresh-uploads');
     const metadataArea = document.getElementById('metadata-area');
     const metadataOutput = document.getElementById('metadata-output');
@@ -477,6 +504,7 @@
       const response = await apiFetch('/api/uploads');
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Impossible de charger les vidéos importées.');
+      uploadsCount.textContent = String(data.videos.length);
       uploadsGrid.replaceChildren();
       uploadsEmpty.hidden = data.videos.length > 0;
       data.videos.forEach((video) => {
@@ -521,6 +549,7 @@
       const response = await apiFetch('/api/shorts');
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Impossible de charger les Shorts.');
+      shortsCount.textContent = String(data.shorts.length);
       shortsGrid.replaceChildren();
       shortsEmpty.hidden = data.shorts.length > 0;
       data.shorts.forEach((short) => {
@@ -760,7 +789,7 @@
           link.textContent = output.name;
           outputs.append(link);
         });
-        showStatus('Export terminé. Les Shorts sont maintenant disponibles ci-dessous.');
+        showStatus('Export terminé. Retrouve-les dans la catégorie « Mes Shorts générés ».');
         await loadShorts();
       } catch (error) {
         if (error.name !== 'AbortError') showStatus(error.message, true);
@@ -777,6 +806,16 @@
 
     refreshButton.addEventListener('click', () => loadShorts().catch((error) => showStatus(error.message, true)));
     refreshUploadsButton.addEventListener('click', () => loadUploads().catch((error) => showStatus(error.message, true)));
+
+    const librarySections = document.querySelectorAll('.library-section');
+    librarySections.forEach((section) => {
+      section.addEventListener('toggle', () => {
+        if (!section.open) return;
+        librarySections.forEach((other) => {
+          if (other !== section) other.open = false;
+        });
+      });
+    });
 
     deleteOriginalButton.addEventListener('click', async () => {
       if (typeof window.showDirectoryPicker !== 'function') {

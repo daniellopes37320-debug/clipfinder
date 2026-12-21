@@ -35,7 +35,7 @@ test('serveur local : sécurité, upload, analyse, lecture et export par identif
     const html = await home.text();
     assert.match(html, /ClipFinder/);
     assert.match(html, /type="file"/);
-    assert.match(html, /Google Takeout/);
+    assert.doesNotMatch(html, /Exporter mes propres vidéos YouTube/);
     assert.match(html, /Mes Shorts générés/);
     assert.match(html, /Réglages IA/);
 

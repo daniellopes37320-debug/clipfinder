@@ -24,4 +24,10 @@ test('interface accessible et operations asynchrones protégées', () => {
   assert.match(html, /value="gemini"/);
   assert.match(html, /\/api\/settings\/gemini/);
   assert.match(html, /\/api\/settings\/provider/);
+  assert.match(html, /class="advanced-options field-wide"/);
+  assert.match(html, /id="shorts-library" class="library-section"/);
+  assert.match(html, /id="uploads-library" class="library-section"/);
+  assert.match(html, /id="shorts-count"/);
+  assert.match(html, /id="uploads-count"/);
+  assert.doesNotMatch(html, /Exporter mes propres vidéos YouTube/);
 });
