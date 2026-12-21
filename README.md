@@ -1,6 +1,6 @@
 # ClipFinder local
 
-Application web locale avec lecteur intégré, sélecteur de fichier et CLI pour proposer 3 moments forts d’une vidéo YouTube autorisée, puis exporter des Shorts verticaux 9:16 avec ffmpeg. Le serveur écoute uniquement sur `127.0.0.1` et ne publie rien.
+Application web locale avec lecteur intégré, sélecteur de fichier et CLI pour proposer des moments forts d’une vidéo YouTube autorisée, puis exporter des Shorts verticaux 9:16 avec FFmpeg. Le serveur écoute uniquement sur `127.0.0.1` et ne publie rien.
 
 ## Prérequis
 
@@ -19,16 +19,38 @@ npm install
 npm start
 ```
 
-Ouvre `http://127.0.0.1:3000`, colle le lien YouTube et clique sur **Choisir une vidéo** pour sélectionner le fichier source dans l’Explorateur. Le fichier est envoyé au serveur local et stocké dans `tmp/uploads`.
+Ouvre `http://127.0.0.1:3000`, colle le lien YouTube et clique sur **Choisir une vidéo**. Le fichier est envoyé au serveur local, vérifié avec `ffprobe`, puis stocké dans `tmp/uploads`. Le navigateur ne transmet jamais de chemin de fichier : l’analyse utilise un `uploadId` et l’export utilise un `planId` conservé côté serveur.
 
-Après l’analyse, vérifie les moments proposés, coche la case de validation, choisis la qualité d’export, puis lance l’export.
+La liste **Mes vidéos importées depuis ton PC** permet de prévisualiser ou de réutiliser une import, ainsi que de la supprimer. Les Shorts générés ont un lecteur, un téléchargement, un aperçu et un bouton de suppression.
 
-- **Rapide — 720 × 1280** : export par défaut avec preset `ultrafast`, plus rapide et plus léger.
-- **Haute — 1080 × 1920** : export avec preset `veryfast` pour une qualité supérieure.
+Pour supprimer aussi le fichier original sur ton PC, utilise **Choisir le dossier parent** dans **Chrome ou Edge**, indique le nom exact de la vidéo, puis confirme. Le navigateur utilise l’API File System Access avec `removeEntry()` sur le dossier ; la copie importée dans ClipFinder reste à supprimer séparément.
 
-Les Shorts générés apparaissent dans **Mes Shorts générés**, avec un lecteur intégré, un bouton de téléchargement et un bouton **Actualiser**. Les fichiers sont stockés dans `shorts/`.
+Après l’analyse, utilise **Aperçu** pour vérifier chaque segment, coche la case de validation, choisis la qualité d’export, puis lance l’export. Les exports utilisent des noms uniques et des fichiers temporaires : ils ne remplacent pas les Shorts précédents. Un bouton **Annuler** est disponible pendant un upload ou un export.
 
-La taille maximale d’un upload est de 4 Go par défaut ; elle peut être réglée avec `MAX_UPLOAD_GB`.
+Pour chaque extrait, clique sur **Générer titre + description + #** pour obtenir un titre, une description et des hashtags basés sur son texte. Le bouton **Copier le texte** copie le résultat complet.
+
+- **Rapide — 720 × 1280** : export par défaut avec preset `ultrafast`.
+- **Haute — 1080 × 1920** : export avec preset `veryfast`.
+
+Les fichiers sont stockés dans `shorts/`. Les réponses de l’API contiennent des URL locales, jamais de chemins absolus.
+
+## Clé Mistral et confidentialité
+
+Ouvre **Réglages IA (Mistral)** dans le site pour coller, enregistrer ou retirer ta clé. Le champ est masqué et la clé n’est jamais réaffichée.
+
+Sous Windows, la clé est chiffrée avec **DPAPI** pour le compte utilisateur dans `tmp/settings.json`, qui est ignoré par Git. Sur les autres systèmes, la clé reste active uniquement pour la session du serveur ; tu peux aussi définir `MISTRAL_API_KEY` dans l’environnement. `MISTRAL_MODEL` et `MISTRAL_TIMEOUT_MS` sont facultatifs.
+
+Si une clé est configurée, la transcription et les extraits sont envoyés à l’API Mistral. Les appels sont limités en fréquence et l’application revient à une génération locale en cas d’indisponibilité ou d’erreur. Sans clé, l’analyse et les métadonnées utilisent une génération locale gratuite.
+
+## Limites des imports
+
+Par défaut, un upload est limité à 4 Go, à 20 fichiers et à 50 Go au total. Ces valeurs peuvent être réglées avec :
+
+- `MAX_UPLOAD_GB`
+- `MAX_UPLOADS`
+- `MAX_TOTAL_UPLOAD_GB`
+
+Le serveur refuse également les fichiers dont le contenu n’est pas une vidéo lisible, les chemins externes, les hôtes non locaux et les requêtes sans token de sécurité.
 
 ## CLI
 
@@ -37,13 +59,7 @@ node clipfinder.js analyze --url "https://www.youtube.com/watch?v=VIDEO_ID" --vi
 node clipfinder.js export --plan clipfinder-plan.json --video "/chemin/vers/ma-video.mp4" --out ./shorts --quality 720 --approve
 ```
 
-Utilise `--quality 1080` pour l’export haute définition. La commande `analyze` écrit `clipfinder-plan.json` sans exporter de vidéo. La commande `export` exige `--approve` après relecture du plan.
-
-## Analyse locale ou IA
-
-Sans configuration, le script utilise une analyse locale gratuite basée sur l’accroche, le rythme et les coupures naturelles.
-
-Pour utiliser Mistral, définis `MISTRAL_API_KEY` dans ton environnement. `MISTRAL_MODEL` est facultatif. La transcription est alors envoyée à l’API Mistral ; en cas d’échec, le script revient à l’analyse locale.
+Utilise `--quality 1080` pour l’export haute définition. La commande `analyze` écrit `clipfinder-plan.json` sans exporter de vidéo. La commande `export` exige `--approve` après relecture du plan. Le CLI local peut conserver le chemin de la source dans ce plan ; l’API web, elle, ne l’accepte pas.
 
 ## Exporter tes propres vidéos YouTube
 
@@ -60,6 +76,8 @@ Ces options concernent uniquement ta propre chaîne ou des vidéos dont tu as l�
 npm run check
 npm test
 ```
+
+Les tests couvrent la sécurité des requêtes, les chemins arbitraires, les uploads, les ranges média, les exports FFmpeg, la clé chiffrée, la génération IA et l’interface. Le test d’intégration FFmpeg est ignoré si FFmpeg est absent. La CI exécute les contrôles sur Node 18, 20 et 22.
 
 ## Droits
 
