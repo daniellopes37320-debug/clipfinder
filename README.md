@@ -34,15 +34,19 @@ Pour chaque extrait, clique sur **Générer titre + description + #** pour obten
 
 Les fichiers sont stockés dans `shorts/`. Les réponses de l’API contiennent des URL locales, jamais de chemins absolus.
 
-## Clé Mistral et confidentialité
+## Clés IA et confidentialité
 
-Ouvre **Réglages IA (Mistral)** dans le site pour coller, enregistrer ou retirer ta clé. Le champ est masqué et la clé n’est jamais réaffichée.
+Ouvre **Réglages IA** dans le site pour choisir **Mistral** ou **Gemini**, puis coller, enregistrer ou retirer la clé du fournisseur sélectionné. Le champ est masqué et les clés ne sont jamais réaffichées ni renvoyées par l’API.
 
-Sous Windows, la clé est chiffrée avec **DPAPI** pour le compte utilisateur dans `tmp/settings.json`, qui est ignoré par Git. Sur les autres systèmes, la clé reste active uniquement pour la session du serveur ; tu peux aussi définir `MISTRAL_API_KEY` dans l’environnement. `MISTRAL_MODEL` et `MISTRAL_TIMEOUT_MS` sont facultatifs.
+Sous Windows, chaque clé est chiffrée avec **DPAPI** pour le compte utilisateur dans `tmp/settings.json`, qui est ignoré par Git. Sur les autres systèmes, les clés restent actives uniquement pour la session du serveur ; tu peux aussi définir les variables suivantes dans l’environnement :
 
-Si une clé est configurée, la transcription et les extraits sont envoyés à l’API Mistral. Les appels sont limités en fréquence et l’application revient à une génération locale en cas d’indisponibilité ou d’erreur. Sans clé, l’analyse et les métadonnées utilisent une génération locale gratuite. Les prompts IA demandent une rédaction **en français**, même pour une transcription anglaise ; en mode local, le texte conserve la langue de la transcription.
+- `AI_PROVIDER` : `mistral` ou `gemini` (choix du fournisseur actif).
+- `MISTRAL_API_KEY` et `GEMINI_API_KEY` : une clé distincte par fournisseur.
+- `MISTRAL_MODEL`, `GEMINI_MODEL` et les délais `MISTRAL_TIMEOUT_MS`, `GEMINI_TIMEOUT_MS` sont facultatifs.
 
-Une erreur Mistral **402 / code 2314** signifie qu’un **abonnement ou un budget API** est requis. Vérifie la facturation et les crédits dans ta console Mistral ; ce n’est pas un problème de stockage de la clé dans ClipFinder.
+Gemini propose un palier gratuit via **Google AI Studio**, selon les quotas et les conditions du compte ; crée ta clé dans cette console et vérifie les limites avant utilisation. Mistral peut demander un abonnement ou un budget API : une erreur **402 / code 2314** signifie qu’un budget est requis. Vérifie la facturation et les crédits dans ta console Mistral ; ce n’est pas un problème de stockage de la clé dans ClipFinder.
+
+Si une clé du fournisseur actif est configurée, la transcription et les extraits sont envoyés à ce fournisseur. Les appels sont limités en fréquence et l’application revient à une génération locale en cas d’indisponibilité ou d’erreur. Sans clé, l’analyse et les métadonnées utilisent une génération locale gratuite. Les prompts IA demandent une rédaction **en français**, même pour une transcription anglaise ; en mode local, le texte conserve la langue de la transcription.
 
 ## Limites des imports
 

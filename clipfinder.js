@@ -45,7 +45,8 @@ async function main() {
     const { plan, mode, clips, notice } = await analyzeVideo({ url, video, target, count });
     if (notice) console.warn(notice);
     await fs.writeFile(output, `${JSON.stringify(plan, null, 2)}\n`);
-    console.log(`Analyse ${mode === 'mistral' ? 'IA' : 'locale'} — ${clips.length} moment(s) proposé(s).`);
+    const providerLabel = mode === 'gemini' ? 'Gemini' : mode === 'mistral' ? 'Mistral' : 'locale';
+    console.log(`Analyse ${providerLabel} — ${clips.length} moment(s) proposé(s).`);
     clips.forEach((clip, index) => console.log(`${index + 1}. ${formatTime(clip.start)} → ${formatTime(clip.end)} | ${clip.title}`));
     console.log(`\nPlan écrit dans ${output}. Vérifie ou modifie les temps, puis lance :\nnode clipfinder.js export --plan ${output} --video "${path.resolve(video)}" --out ./shorts --approve`);
     return;

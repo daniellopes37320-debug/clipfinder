@@ -136,9 +136,15 @@
     <p class="subtitle">Transforme une vidéo YouTube autorisée en Shorts verticaux 9:16.</p>
 
     <details class="guide">
-      <summary>Réglages IA (Mistral)</summary>
+      <summary>Réglages IA</summary>
       <div class="settings-content">
-        <label class="field">Clé API Mistral (optionnelle)
+        <label class="field">Fournisseur IA
+          <select id="ai-provider">
+            <option value="mistral">Mistral</option>
+            <option value="gemini">Gemini</option>
+          </select>
+        </label>
+        <label class="field">Clé API <span id="ai-provider-label">Mistral</span> (optionnelle)
           <input id="mistral-key" type="password" autocomplete="off" placeholder="Colle ta clé ici">
         </label>
         <div class="settings-actions">
@@ -146,7 +152,7 @@
           <button id="remove-mistral-key" class="danger" type="button" hidden>Retirer la clé</button>
         </div>
         <p id="mistral-key-status" class="file-name">Vérification des réglages…</p>
-        <p class="file-name">Si la clé est configurée, la transcription et les extraits sont envoyés à Mistral pour l’analyse IA.</p>
+        <p class="file-name">Si la clé est configurée, la transcription et les extraits sont envoyés au fournisseur IA sélectionné.</p>
       </div>
     </details>
 
@@ -259,6 +265,8 @@
     const clipPreview = document.getElementById('clip-preview');
     const operationArea = document.getElementById('operation-area');
     const cancelOperationButton = document.getElementById('cancel-operation');
+    const aiProviderSelect = document.getElementById('ai-provider');
+    const aiProviderLabel = document.getElementById('ai-provider-label');
     const mistralKeyInput = document.getElementById('mistral-key');
     const saveMistralKeyButton = document.getElementById('save-mistral-key');
     const removeMistralKeyButton = document.getElementById('remove-mistral-key');
@@ -368,25 +376,67 @@
       return `${(bytes / 1024 / 1024).toFixed(1)} Mo`;
     }
 
+    function selectedAiProvider() {
+      return aiProviderSelect.value === 'gemini' ? 'gemini' : 'mistral';
+    }
+
+    function aiProviderName(provider = selectedAiProvider()) {
+      return provider === 'gemini' ? 'Gemini' : 'Mistral';
+    }
+
+    function aiModeLabel(mode) {
+      if (mode === 'gemini') return 'Gemini';
+      if (mode === 'mistral') return 'Mistral';
+      return 'locale';
+    }
+
     async function loadMistralSettings() {
       const response = await apiFetch('/api/settings');
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Impossible de charger les réglages.');
-      removeMistralKeyButton.hidden = !data.mistralConfigured;
-      mistralKeyStatus.textContent = data.mistralConfigured
-        ? 'Clé Mistral configurée sur ce PC. Elle reste masquée.'
-        : 'Aucune clé configurée : la génération locale est utilisée.';
+      const provider = data.aiProvider === 'gemini' ? 'gemini' : 'mistral';
+      aiProviderSelect.value = provider;
+      aiProviderLabel.textContent = aiProviderName(provider);
+      const configured = provider === 'gemini' ? data.geminiConfigured : data.mistralConfigured;
+      removeMistralKeyButton.hidden = !configured;
+      mistralKeyStatus.textContent = configured
+        ? `Clé ${aiProviderName(provider)} configurée sur ce PC. Elle reste masquée.`
+        : `Aucune clé ${aiProviderName(provider)} configurée : la génération locale est utilisée.`;
     }
 
+    aiProviderSelect.addEventListener('change', async () => {
+      const provider = selectedAiProvider();
+      aiProviderSelect.disabled = true;
+      try {
+        const response = await apiFetch('/api/settings/provider', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ provider }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Changement de fournisseur impossible.');
+        await loadMistralSettings();
+        showStatus(`Fournisseur actif : ${aiProviderName(provider)}.`);
+      } catch (error) {
+        showStatus(error.message, true);
+        await loadMistralSettings().catch(() => {});
+      } finally {
+        aiProviderSelect.disabled = false;
+      }
+    });
+
     saveMistralKeyButton.addEventListener('click', async () => {
+      const provider = selectedAiProvider();
+      const providerName = aiProviderName(provider);
       const apiKey = mistralKeyInput.value.trim();
       if (!apiKey) {
-        showStatus('Colle d’abord ta clé API Mistral.', true);
+        showStatus(`Colle d’abord ta clé API ${providerName}.`, true);
         return;
       }
       saveMistralKeyButton.disabled = true;
       try {
-        const response = await apiFetch('/api/settings/mistral', {
+        const endpoint = provider === 'gemini' ? '/api/settings/gemini' : '/api/settings/mistral';
+        const response = await apiFetch(endpoint, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ apiKey }),
@@ -395,7 +445,7 @@
         if (!response.ok) throw new Error(data.error || 'Enregistrement impossible.');
         mistralKeyInput.value = '';
         await loadMistralSettings();
-        showStatus(`Clé Mistral enregistrée.${data.persistent === false ? ' Elle reste active pour cette session uniquement.' : ''}`);
+        showStatus(`Clé ${providerName} enregistrée.${data.persistent === false ? ' Elle reste active pour cette session uniquement.' : ''}`);
       } catch (error) {
         showStatus(error.message, true);
       } finally {
@@ -404,15 +454,18 @@
     });
 
     removeMistralKeyButton.addEventListener('click', async () => {
-      if (!window.confirm('Retirer la clé API Mistral de ce PC ?')) return;
+      const provider = selectedAiProvider();
+      const providerName = aiProviderName(provider);
+      if (!window.confirm(`Retirer la clé API ${providerName} de ce PC ?`)) return;
       removeMistralKeyButton.disabled = true;
       try {
-        const response = await apiFetch('/api/settings/mistral', { method: 'DELETE' });
+        const endpoint = provider === 'gemini' ? '/api/settings/gemini' : '/api/settings/mistral';
+        const response = await apiFetch(endpoint, { method: 'DELETE' });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Suppression impossible.');
         mistralKeyInput.value = '';
         await loadMistralSettings();
-        showStatus('Clé Mistral retirée. La génération locale est active.');
+        showStatus(`Clé ${providerName} retirée. La génération locale est active.`);
       } catch (error) {
         showStatus(error.message, true);
       } finally {
@@ -538,8 +591,9 @@
         const hashtags = Array.isArray(data.hashtags) ? data.hashtags.join(' ') : data.hashtags;
         metadataOutput.textContent = `Titre : ${data.title}\n\nDescription : ${data.description}\n\nHashtags : ${hashtags || ''}`;
         metadataArea.hidden = false;
-        const fallbackNotice = data.notice || (data.mode !== 'mistral' ? 'Génération locale : le texte conserve la langue de la transcription.' : '');
-        showStatus(`Métadonnées générées (${data.mode === 'mistral' ? 'IA' : 'locale'}). ${fallbackNotice}`, data.mode !== 'mistral' && Boolean(data.notice));
+        const usedAi = data.mode === 'mistral' || data.mode === 'gemini';
+        const fallbackNotice = data.notice || (!usedAi ? 'Génération locale : le texte conserve la langue de la transcription.' : '');
+        showStatus(`Métadonnées générées (${aiModeLabel(data.mode)}). ${fallbackNotice}`, !usedAi && Boolean(data.notice));
       } catch (error) {
         if (generation === metadataGeneration) showStatus(error.message, true);
       } finally {
@@ -634,7 +688,7 @@
         if (!response.ok) throw new Error(data.error || 'Analyse impossible.');
         if (activeOperation !== operation || generation !== planGeneration) return;
         planId = data.planId;
-        showStatus(`Analyse ${data.mode === 'mistral' ? 'IA' : 'locale'} : ${data.clips.length} moments proposés. ${data.notice || ''}`);
+        showStatus(`Analyse ${aiModeLabel(data.mode)} : ${data.clips.length} moments proposés. ${data.notice || ''}`);
         clipsBox.replaceChildren();
         metadataArea.hidden = true;
         metadataOutput.textContent = '';

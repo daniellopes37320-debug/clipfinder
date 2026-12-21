@@ -8,7 +8,8 @@ import { exportClips } from './lib/export.js';
 import { saveUpload, listUploads, deleteUpload, resolveUpload } from './lib/upload.js';
 import { listShorts, serveShort, deleteShort } from './lib/shorts.js';
 import { generateVideoMetadata } from './lib/metadata.js';
-import { loadSettings, updateMistralApiKey } from './lib/settings.js';
+import { loadSettings, updateMistralApiKey, updateGeminiApiKey, setAiProvider } from './lib/settings.js';
+import { getAiProvider } from './lib/ai.js';
 import { serveMedia } from './lib/media.js';
 import { httpError, publicError } from './lib/errors.js';
 
@@ -84,6 +85,8 @@ export function createServer({
   exportVideo = exportClips,
   generateMetadata = generateVideoMetadata,
   updateSettings = updateMistralApiKey,
+  updateGeminiSettings = updateGeminiApiKey,
+  setProvider = setAiProvider,
   uploadDir = path.join(root, 'tmp', 'uploads'),
   shortsDir = path.join(root, 'shorts'),
   settingsPath = defaultSettingsPath,
@@ -137,7 +140,11 @@ export function createServer({
         return;
       }
       if (req.method === 'GET' && url.pathname === '/api/settings') {
-        sendJson(res, 200, { mistralConfigured: Boolean(process.env.MISTRAL_API_KEY) });
+        sendJson(res, 200, {
+          mistralConfigured: Boolean(process.env.MISTRAL_API_KEY),
+          geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+          aiProvider: getAiProvider(),
+        });
         return;
       }
       if (req.method === 'POST' && url.pathname === '/api/settings/mistral') {
@@ -152,6 +159,26 @@ export function createServer({
       if (req.method === 'DELETE' && url.pathname === '/api/settings/mistral') {
         const { persistent } = await updateSettings(settingsPath, '');
         sendJson(res, 200, { mistralConfigured: false, persistent });
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/settings/gemini') {
+        const body = await readJson(req);
+        const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+        if (!apiKey) throw httpError(400, 'Colle une clé API Gemini valide.');
+        if (apiKey.length > 200 || /[\r\n]/.test(apiKey)) throw httpError(400, 'Clé API Gemini invalide.');
+        const { persistent } = await updateGeminiSettings(settingsPath, apiKey);
+        sendJson(res, 200, { geminiConfigured: true, persistent, aiProvider: getAiProvider() });
+        return;
+      }
+      if (req.method === 'DELETE' && url.pathname === '/api/settings/gemini') {
+        const { persistent } = await updateGeminiSettings(settingsPath, '');
+        sendJson(res, 200, { geminiConfigured: false, persistent, aiProvider: getAiProvider() });
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/settings/provider') {
+        const body = await readJson(req);
+        const result = await setProvider(settingsPath, body.provider);
+        sendJson(res, 200, { aiProvider: result.provider });
         return;
       }
       if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname.startsWith('/media/uploads/')) {

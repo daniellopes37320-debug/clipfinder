@@ -20,4 +20,8 @@ test('interface accessible et operations asynchrones protégées', () => {
   assert.match(html, /removeEntry/);
   assert.doesNotMatch(html, /originalFileHandle/);
   assert.match(html, /metadataGeneration \+= 1/);
+  assert.match(html, /id="ai-provider"/);
+  assert.match(html, /value="gemini"/);
+  assert.match(html, /\/api\/settings\/gemini/);
+  assert.match(html, /\/api\/settings\/provider/);
 });
