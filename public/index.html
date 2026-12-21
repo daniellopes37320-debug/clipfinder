@@ -538,7 +538,8 @@
         const hashtags = Array.isArray(data.hashtags) ? data.hashtags.join(' ') : data.hashtags;
         metadataOutput.textContent = `Titre : ${data.title}\n\nDescription : ${data.description}\n\nHashtags : ${hashtags || ''}`;
         metadataArea.hidden = false;
-        showStatus(`Métadonnées générées (${data.mode === 'mistral' ? 'IA' : 'locale'}). ${data.notice || ''}`);
+        const fallbackNotice = data.notice || (data.mode !== 'mistral' ? 'Génération locale : le texte conserve la langue de la transcription.' : '');
+        showStatus(`Métadonnées générées (${data.mode === 'mistral' ? 'IA' : 'locale'}). ${fallbackNotice}`, data.mode !== 'mistral' && Boolean(data.notice));
       } catch (error) {
         if (generation === metadataGeneration) showStatus(error.message, true);
       } finally {

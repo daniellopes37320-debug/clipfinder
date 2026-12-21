@@ -40,7 +40,9 @@ Ouvre **Réglages IA (Mistral)** dans le site pour coller, enregistrer ou retire
 
 Sous Windows, la clé est chiffrée avec **DPAPI** pour le compte utilisateur dans `tmp/settings.json`, qui est ignoré par Git. Sur les autres systèmes, la clé reste active uniquement pour la session du serveur ; tu peux aussi définir `MISTRAL_API_KEY` dans l’environnement. `MISTRAL_MODEL` et `MISTRAL_TIMEOUT_MS` sont facultatifs.
 
-Si une clé est configurée, la transcription et les extraits sont envoyés à l’API Mistral. Les appels sont limités en fréquence et l’application revient à une génération locale en cas d’indisponibilité ou d’erreur. Sans clé, l’analyse et les métadonnées utilisent une génération locale gratuite.
+Si une clé est configurée, la transcription et les extraits sont envoyés à l’API Mistral. Les appels sont limités en fréquence et l’application revient à une génération locale en cas d’indisponibilité ou d’erreur. Sans clé, l’analyse et les métadonnées utilisent une génération locale gratuite. Les prompts IA demandent une rédaction **en français**, même pour une transcription anglaise ; en mode local, le texte conserve la langue de la transcription.
+
+Une erreur Mistral **402 / code 2314** signifie qu’un **abonnement ou un budget API** est requis. Vérifie la facturation et les crédits dans ta console Mistral ; ce n’est pas un problème de stockage de la clé dans ClipFinder.
 
 ## Limites des imports
 

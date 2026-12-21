@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertAiRateLimit, resetAiRateLimit } from '../lib/ai.js';
+import { aiNotice, assertAiRateLimit, mistralFetch, resetAiRateLimit } from '../lib/ai.js';
 import { normalizeAiClips } from '../lib/highlights.js';
 import { generateVideoMetadata } from '../lib/metadata.js';
 
@@ -11,6 +11,25 @@ test('limite de fréquence des appels IA', () => {
     assertAiRateLimit({ maxPerMinute: 2 });
     assert.throws(() => assertAiRateLimit({ maxPerMinute: 2 }), (error) => error.statusCode === 429);
   } finally {
+    resetAiRateLimit();
+  }
+});
+
+test('erreur Mistral 402 expliquée en français', async () => {
+  const originalFetch = globalThis.fetch;
+  resetAiRateLimit();
+  try {
+    globalThis.fetch = async () => ({
+      ok: false,
+      status: 402,
+      json: async () => ({ error: { code: '2314', type: 'billing_no_api_budget_configured', message: 'Subscription required' } }),
+    });
+    await assert.rejects(mistralFetch('https://api.mistral.ai/v1/chat/completions'), (error) => {
+      return error.statusCode === 402 && error.code === '2314' && error.type === 'billing_no_api_budget_configured';
+    });
+    assert.match(aiNotice({ statusCode: 402, code: '2314', type: 'billing_no_api_budget_configured' }), /abonnement ou budget API/);
+  } finally {
+    globalThis.fetch = originalFetch;
     resetAiRateLimit();
   }
 });
