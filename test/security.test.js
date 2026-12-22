@@ -167,3 +167,27 @@ test('lecteur média : HEAD, ranges valides et ranges invalides', async () => {
     await fs.rm(tempDir, { recursive: true, force: true });
   }
 });
+
+test('les uploads chunked respectent le budget total pendant le flux', async () => {
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'clipfinder-chunked-capacity-'));
+  const uploadDir = path.join(tempDir, 'uploads');
+  const options = {
+    uploadDir,
+    maxBytes: 100,
+    maxUploads: 2,
+    maxTotalBytes: 10,
+    validateVideo: async () => ({ duration: 10, width: 16, height: 16 }),
+  };
+  try {
+    const first = Readable.from([Buffer.from('12345')]);
+    first.headers = {};
+    await saveUpload(first, { ...options, url: new URL('http://127.0.0.1/api/upload?name=first.mp4') });
+    const second = Readable.from([Buffer.from('123456')]);
+    second.headers = {};
+    await assert.rejects(saveUpload(second, { ...options, url: new URL('http://127.0.0.1/api/upload?name=second.mp4') }), (error) => error.statusCode === 413);
+    const temporaryFiles = (await fs.readdir(uploadDir)).filter((name) => name.endsWith('.upload.tmp'));
+    assert.deepEqual(temporaryFiles, []);
+  } finally {
+    await fs.rm(tempDir, { recursive: true, force: true });
+  }
+});

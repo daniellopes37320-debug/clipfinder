@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { analyzeVideo } from './lib/analyze.js';
 import { exportClips } from './lib/export.js';
 import { saveUpload, listUploads, deleteUpload, resolveUpload } from './lib/upload.js';
-import { listShorts, serveShort, deleteShort } from './lib/shorts.js';
+import { listShorts, serveShort, deleteShort, createShortsZip } from './lib/shorts.js';
 import { generateVideoMetadata } from './lib/metadata.js';
-import { loadSettings, updateMistralApiKey, updateGeminiApiKey, setAiProvider } from './lib/settings.js';
-import { getAiProvider } from './lib/ai.js';
+import { loadSettings, updateMistralApiKey, updateGeminiApiKey, setAiProvider, setAiModel } from './lib/settings.js';
+import { getAiProvider, getAiModel } from './lib/ai.js';
 import { serveMedia } from './lib/media.js';
 import { httpError, publicError } from './lib/errors.js';
 
@@ -87,6 +87,7 @@ export function createServer({
   updateSettings = updateMistralApiKey,
   updateGeminiSettings = updateGeminiApiKey,
   setProvider = setAiProvider,
+  setModel = setAiModel,
   uploadDir = path.join(root, 'tmp', 'uploads'),
   shortsDir = path.join(root, 'shorts'),
   settingsPath = defaultSettingsPath,
@@ -135,6 +136,17 @@ export function createServer({
         sendJson(res, 200, { shorts: await listShorts(shortsDir) });
         return;
       }
+      if (req.method === 'POST' && url.pathname === '/api/shorts/download') {
+        const archive = await createShortsZip(shortsDir);
+        res.writeHead(200, {
+          'content-type': 'application/zip',
+          'content-disposition': `attachment; filename="${archive.filename}"`,
+          'content-length': archive.data.length,
+          'cache-control': 'no-store',
+        });
+        res.end(archive.data);
+        return;
+      }
       if (req.method === 'GET' && url.pathname === '/api/uploads') {
         sendJson(res, 200, { videos: await listUploads(uploadDir) });
         return;
@@ -144,6 +156,11 @@ export function createServer({
           mistralConfigured: Boolean(process.env.MISTRAL_API_KEY),
           geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
           aiProvider: getAiProvider(),
+          aiModel: getAiModel(),
+          models: {
+            mistral: getAiModel('mistral'),
+            gemini: getAiModel('gemini'),
+          },
         });
         return;
       }
@@ -173,6 +190,12 @@ export function createServer({
       if (req.method === 'DELETE' && url.pathname === '/api/settings/gemini') {
         const { persistent } = await updateGeminiSettings(settingsPath, '');
         sendJson(res, 200, { geminiConfigured: false, persistent, aiProvider: getAiProvider() });
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/settings/model') {
+        const body = await readJson(req);
+        const result = await setModel(settingsPath, body.provider, body.model);
+        sendJson(res, 200, { aiProvider: result.provider, model: result.model, aiModel: getAiModel(result.provider) });
         return;
       }
       if (req.method === 'POST' && url.pathname === '/api/settings/provider') {
@@ -278,7 +301,7 @@ export function createServer({
         if (!result.plan || !Array.isArray(result.plan.clips)) throw httpError(502, 'Réponse d’analyse invalide.');
         await resolveUpload(uploadDir, upload.id);
         const planId = savePlan(result.plan, upload.id);
-        sendJson(res, 200, { planId, mode: result.mode, clips: result.clips, notice: result.notice });
+        sendJson(res, 200, { planId, mode: result.mode, clips: result.clips, notice: result.notice, retryable: result.retryable === true });
         return;
       }
       if (req.method === 'POST' && url.pathname === '/api/metadata') {
@@ -318,6 +341,17 @@ export function createServer({
           plans.delete(body.planId);
           throw httpError(404, 'Plan introuvable ou expiré.');
         }
+        let exportPlan = plan;
+        if (body.clipIndexes !== undefined) {
+          if (!Array.isArray(plan.clips) || !Array.isArray(body.clipIndexes) || body.clipIndexes.length === 0) {
+            throw httpError(400, 'Sélectionne au moins un clip à exporter.');
+          }
+          const indexes = body.clipIndexes;
+          if (indexes.some((index) => !Number.isInteger(index) || index < 0 || index >= plan.clips.length) || new Set(indexes).size !== indexes.length) {
+            throw httpError(400, 'Sélection de clips invalide.');
+          }
+          exportPlan = { ...plan, clips: indexes.map((index) => plan.clips[index]) };
+        }
         const upload = await resolveUpload(uploadDir, plan.uploadId);
         if (exportInProgress) throw httpError(409, 'Un export est déjà en cours.');
         exportInProgress = true;
@@ -331,7 +365,7 @@ export function createServer({
             throw httpError(409, 'Export annulé.');
           }
           const outputPaths = await exportVideo({
-            plan,
+            plan: exportPlan,
             video: upload.path,
             outDir: shortsDir,
             quality: body.quality || '720',

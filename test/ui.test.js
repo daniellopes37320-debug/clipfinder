@@ -30,4 +30,13 @@ test('interface accessible et operations asynchrones protégées', () => {
   assert.match(html, /id="shorts-count"/);
   assert.match(html, /id="uploads-count"/);
   assert.doesNotMatch(html, /Exporter mes propres vidéos YouTube/);
+  assert.match(html, /id="ai-model"/);
+  assert.match(html, /id="retry-ai"/);
+  assert.match(html, /id="file-drop"/);
+  assert.match(html, /handleVideoFile/);
+  assert.match(html, /id="shorts-search"/);
+  assert.match(html, /id="download-shorts"/);
+  assert.match(html, /clip-select/);
+  assert.match(html, /clipIndexes/);
+  assert.doesNotMatch(html, /id="url"[^>]*required/);
 });

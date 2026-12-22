@@ -28,7 +28,7 @@ function formatTime(seconds) {
 
 function usage() {
   console.log(`Usage :
-  node clipfinder.js analyze --url <lien-youTube> --video <fichier-source> [--duration 40] [--count 3] [--out clipfinder-plan.json]
+  node clipfinder.js analyze [--url <lien-youTube>] --video <fichier-source> [--duration 40] [--count 3] [--out clipfinder-plan.json]
   node clipfinder.js export --plan clipfinder-plan.json --video <fichier-source> --out ./shorts --quality 720 --approve`);
 }
 
@@ -40,7 +40,6 @@ async function main() {
     const output = option(args, 'out', 'clipfinder-plan.json');
     const target = Number(option(args, 'duration', '40'));
     const count = Number(option(args, 'count', '3'));
-    if (!url) throw new Error('Option --url requise.');
     if (!video) throw new Error('Option --video requise pour lire la durée et les dimensions de la source.');
     const { plan, mode, clips, notice } = await analyzeVideo({ url, video, target, count });
     if (notice) console.warn(notice);

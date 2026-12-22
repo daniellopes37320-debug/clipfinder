@@ -36,6 +36,18 @@ test('exports FFmpeg uniques et non destructifs', { skip: !ffmpegAvailable, time
     assert.equal(await fs.readFile(existing, 'utf8'), 'keep existing');
     const second = await exportClips({ plan, video: source, outDir, quality: '720', exportId: 'fedcba9876543210' });
     assert.notEqual(path.basename(first[0]), path.basename(second[0]));
+    const multiple = await exportClips({
+      plan: { clips: [{ start: 0, end: 1 }, { start: 1, end: 2 }] },
+      video: source,
+      outDir,
+      quality: '720',
+      exportId: 'aaaaaaaaaaaaaaaa',
+    });
+    assert.equal(multiple.length, 2);
+    assert.deepEqual(multiple.map((filePath) => path.basename(filePath)), [
+      'short-aaaaaaaaaaaaaaaa-1.mp4',
+      'short-aaaaaaaaaaaaaaaa-2.mp4',
+    ]);
 
     const uploadServer = await makeTestServer({
       uploadDir: path.join(tempDir, 'uploads'),

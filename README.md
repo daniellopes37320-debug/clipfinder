@@ -19,15 +19,15 @@ npm install
 npm start
 ```
 
-Ouvre `http://127.0.0.1:3000`, colle le lien YouTube et clique sur **Choisir une vidéo**. Le fichier est envoyé au serveur local, vérifié avec `ffprobe`, puis stocké dans `tmp/uploads`. Le navigateur ne transmet jamais de chemin de fichier : l’analyse utilise un `uploadId` et l’export utilise un `planId` conservé côté serveur.
+Ouvre `http://127.0.0.1:3000`, choisis ou glisse-dépose une vidéo, puis ajoute éventuellement son lien YouTube. Le fichier est envoyé au serveur local, vérifié avec `ffprobe`, puis stocké dans `tmp/uploads`. Le navigateur ne transmet jamais de chemin de fichier : l’analyse utilise un `uploadId` et l’export utilise un `planId` conservé côté serveur. Sans lien YouTube, ClipFinder propose des moments estimés à partir de la durée et l’indique clairement.
 
-La liste **Mes vidéos importées depuis ton PC** permet de prévisualiser ou de réutiliser une import, ainsi que de la supprimer. Les Shorts générés ont un lecteur, un téléchargement, un aperçu et un bouton de suppression.
+La bibliothèque regroupe **Mes Shorts générés** et **Mes vidéos importées** dans des catégories repliables avec recherche, tri et compteurs. Les Shorts ont un lecteur, un téléchargement individuel et un bouton **Télécharger tout (.zip)** pour récupérer toute la bibliothèque dans une archive protégée par token, limitée à 256 Mo.
 
-Pour supprimer aussi le fichier original sur ton PC, utilise **Choisir le dossier parent** dans **Chrome ou Edge**, indique le nom exact de la vidéo, puis confirme. Le navigateur utilise l’API File System Access avec `removeEntry()` sur le dossier ; la copie importée dans ClipFinder reste à supprimer séparément.
+Pour supprimer aussi le fichier original sur ton PC, ouvre **Options avancées**, utilise **Choisir le dossier parent** dans **Chrome ou Edge**, indique le nom exact de la vidéo, puis confirme. Le navigateur utilise l’API File System Access avec `removeEntry()` sur le dossier ; la copie importée dans ClipFinder reste à supprimer séparément.
 
-Après l’analyse, utilise **Aperçu** pour vérifier chaque segment, coche la case de validation, choisis la qualité d’export, puis lance l’export. Les exports utilisent des noms uniques et des fichiers temporaires : ils ne remplacent pas les Shorts précédents. Un bouton **Annuler** est disponible pendant un upload ou un export.
+Après l’analyse, utilise les miniatures et le **Aperçu** agrandi pour vérifier chaque segment. Coche les clips à exporter, valide ta sélection, choisis la qualité, puis lance l’export multiple. Les exports utilisent des noms uniques et des fichiers temporaires : ils ne remplacent pas les Shorts précédents. Un bouton **Annuler** est disponible pendant un upload ou un export.
 
-Pour chaque extrait, clique sur **Générer titre + description + #** pour obtenir un titre, une description et des hashtags basés sur son texte. Le bouton **Copier le texte** copie le résultat complet.
+Pour chaque extrait avec transcription, clique sur **Générer titre + description + #** pour obtenir un titre, une description et des hashtags basés sur son texte. Le bouton **Copier le texte** copie le résultat complet. Pour les clips estimés sans transcription, la génération IA est désactivée afin de ne pas inventer de métadonnées.
 
 - **Rapide — 720 × 1280** : export par défaut avec preset `ultrafast`.
 - **Haute — 1080 × 1920** : export avec preset `veryfast`.
@@ -36,7 +36,7 @@ Les fichiers sont stockés dans `shorts/`. Les réponses de l’API contiennent 
 
 ## Clés IA et confidentialité
 
-Ouvre **Réglages IA** dans le site pour choisir **Mistral** ou **Gemini**, puis coller, enregistrer ou retirer la clé du fournisseur sélectionné. Le champ est masqué et les clés ne sont jamais réaffichées ni renvoyées par l’API.
+Ouvre **Réglages IA** dans le site pour choisir **Mistral** ou **Gemini**, sélectionner le modèle, puis coller, enregistrer ou retirer la clé du fournisseur sélectionné. Le modèle est persisté avec les réglages. Le champ de clé est masqué et les clés ne sont jamais réaffichées ni renvoyées par l’API. En cas d’erreur IA, utilise **Réessayer** pour relancer la dernière action.
 
 Sous Windows, chaque clé est chiffrée avec **DPAPI** pour le compte utilisateur dans `tmp/settings.json`, qui est ignoré par Git. Sur les autres systèmes, les clés restent actives uniquement pour la session du serveur ; tu peux aussi définir les variables suivantes dans l’environnement :
 
@@ -62,10 +62,11 @@ Le serveur refuse également les fichiers dont le contenu n’est pas une vidéo
 
 ```bash
 node clipfinder.js analyze --url "https://www.youtube.com/watch?v=VIDEO_ID" --video "/chemin/vers/ma-video.mp4" --duration 40
+node clipfinder.js analyze --video "/chemin/vers/ma-video-locale.mp4" --duration 40
 node clipfinder.js export --plan clipfinder-plan.json --video "/chemin/vers/ma-video.mp4" --out ./shorts --quality 720 --approve
 ```
 
-Utilise `--quality 1080` pour l’export haute définition. La commande `analyze` écrit `clipfinder-plan.json` sans exporter de vidéo. La commande `export` exige `--approve` après relecture du plan. Le CLI local peut conserver le chemin de la source dans ce plan ; l’API web, elle, ne l’accepte pas.
+Utilise `--quality 1080` pour l’export haute définition. La commande `analyze` écrit `clipfinder-plan.json` sans exporter de vidéo ; `--url` est facultatif pour une vidéo locale. La commande `export` exige `--approve` après relecture du plan. Le CLI local peut conserver le chemin de la source dans ce plan ; l’API web, elle, ne l’accepte pas.
 
 ## Exporter tes propres vidéos YouTube
 
@@ -83,7 +84,7 @@ npm run check
 npm test
 ```
 
-Les tests couvrent la sécurité des requêtes, les chemins arbitraires, les uploads, les ranges média, les exports FFmpeg, la clé chiffrée, la génération IA et l’interface. Le test d’intégration FFmpeg est ignoré si FFmpeg est absent. La CI exécute les contrôles sur Node 18, 20 et 22.
+Les tests couvrent la sécurité des requêtes, les chemins arbitraires, les uploads, les ranges média, les exports FFmpeg et sélectifs, la clé chiffrée, les modèles IA, l’analyse locale, les archives ZIP et l’interface. Le test d’intégration FFmpeg est ignoré si FFmpeg est absent. La CI exécute les contrôles sur Node 18, 20 et 22.
 
 ## Droits
 

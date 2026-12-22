@@ -6,7 +6,7 @@ import path from 'node:path';
 import { makeTestServer } from '../test-support/helpers.js';
 import { aiNotice, geminiFetch, getAiModel, resetAiRateLimit } from '../lib/ai.js';
 import { generateVideoMetadata } from '../lib/metadata.js';
-import { loadSettings, setAiProvider, updateGeminiApiKey, updateMistralApiKey } from '../lib/settings.js';
+import { loadSettings, setAiModel, setAiProvider, updateGeminiApiKey, updateMistralApiKey } from '../lib/settings.js';
 
 const ENV_KEYS = [
   'AI_PROVIDER',
@@ -202,6 +202,85 @@ test('les routes Gemini et fournisseur ne renvoient jamais la clé', async () =>
     assert.equal((await removed.json()).geminiConfigured, false);
   } finally {
     await close();
+    restoreEnv(env);
+    await fs.rm(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('le modèle Gemini est persisté et rechargé', async () => {
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'clipfinder-model-settings-'));
+  const settingsPath = path.join(tempDir, 'settings.json');
+  const env = snapshotEnv();
+  clearAiEnv();
+  try {
+    await setAiModel(settingsPath, 'gemini', 'gemini-test-model');
+    assert.equal(process.env.GEMINI_MODEL, 'gemini-test-model');
+    assert.equal(JSON.parse(await fs.readFile(settingsPath, 'utf8')).GEMINI_MODEL, 'gemini-test-model');
+    delete process.env.GEMINI_MODEL;
+    await loadSettings(settingsPath, { decrypt, encrypt, platform: 'win32' });
+    assert.equal(process.env.GEMINI_MODEL, 'gemini-test-model');
+  } finally {
+    restoreEnv(env);
+    await fs.rm(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('la route de modèle valide et expose les modèles sans secret', async () => {
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'clipfinder-model-api-'));
+  const settingsPath = path.join(tempDir, 'settings.json');
+  const env = snapshotEnv();
+  clearAiEnv();
+  const { api, close } = await makeTestServer({
+    settingsPath,
+    setModel: (filePath, provider, model) => setAiModel(filePath, provider, model),
+  });
+  try {
+    const initial = await (await api('/api/settings')).json();
+    assert.equal(initial.models.gemini, 'gemini-3-flash-preview');
+    const saved = await api('/api/settings/model', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ provider: 'gemini', model: 'gemini-test-model' }),
+    });
+    assert.equal(saved.status, 200);
+    assert.equal((await saved.json()).model, 'gemini-test-model');
+    const current = await (await api('/api/settings')).json();
+    assert.equal(current.models.gemini, 'gemini-test-model');
+    const invalid = await api('/api/settings/model', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ provider: 'gemini', model: 'bad\nmodel' }),
+    });
+    assert.equal(invalid.status, 400);
+    const invalidProvider = await api('/api/settings/model', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ provider: '__proto__', model: 'gemini-valid' }),
+    });
+    assert.equal(invalidProvider.status, 400);
+  } finally {
+    await close();
+    restoreEnv(env);
+    await fs.rm(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('les mutations concurrentes des réglages ne se perdent pas', async () => {
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'clipfinder-settings-race-'));
+  const settingsPath = path.join(tempDir, 'settings.json');
+  const env = snapshotEnv();
+  clearAiEnv();
+  try {
+    await Promise.all([
+      setAiProvider(settingsPath, 'gemini'),
+      setAiModel(settingsPath, 'gemini', 'gemini-concurrent'),
+      updateGeminiApiKey(settingsPath, 'fake-key', { encrypt, platform: 'win32' }),
+    ]);
+    const saved = JSON.parse(await fs.readFile(settingsPath, 'utf8'));
+    assert.equal(saved.AI_PROVIDER, 'gemini');
+    assert.equal(saved.GEMINI_MODEL, 'gemini-concurrent');
+    assert.equal(saved.GEMINI_API_KEY_ENCRYPTED, 'encrypted:fake-key');
+  } finally {
     restoreEnv(env);
     await fs.rm(tempDir, { recursive: true, force: true });
   }

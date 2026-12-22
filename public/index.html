@@ -54,7 +54,7 @@
     .advanced-options summary { padding: 12px 14px; cursor: pointer; color: var(--text); font-weight: 600; }
     .advanced-options summary span { margin-left: 6px; color: var(--muted); font-weight: 400; }
     .advanced-content { padding: 0 14px 14px; display: grid; gap: 12px; }
-    input[type="url"], input[type="number"], input[type="password"], input[type="text"], select {
+    input[type="url"], input[type="number"], input[type="password"], input[type="text"], input[type="search"], select {
       width: 100%;
       padding: 12px 14px;
       border: 1px solid #334155;
@@ -76,6 +76,7 @@
       background: rgba(30, 41, 59, 0.5);
       text-align: center;
     }
+    .file-drop.dragging { border-color: var(--accent-2); background: rgba(34, 211, 238, 0.12); }
     .file-button {
       display: inline-block;
       padding: 10px 18px;
@@ -101,8 +102,9 @@
     button.danger { background: #b91c1c; color: white; }
     button.danger:hover { background: #991b1b; }
     button:disabled { opacity: 0.5; cursor: wait; }
+    .status-row { display: flex; align-items: flex-start; gap: 10px; margin-top: 20px; }
     #status {
-      margin-top: 20px;
+      flex: 1;
       padding: 12px 14px;
       border-radius: 12px;
       background: rgba(30, 41, 59, 0.6);
@@ -110,17 +112,23 @@
       white-space: pre-wrap;
     }
     #status.error { color: #fca5a5; }
+    #retry-ai { flex: 0 0 auto; }
+    @media (max-width: 640px) { .status-row { flex-wrap: wrap; } #retry-ai { width: 100%; } }
     #operation-area { display: grid; gap: 10px; margin-top: 14px; }
     #operation-progress { width: 100%; accent-color: var(--accent); }
     #clips { list-style: none; padding: 0; display: grid; gap: 12px; }
-    #clips li { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: rgba(30, 41, 59, 0.6); display: grid; gap: 10px; }
+    #clips li { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: rgba(30, 41, 59, 0.6); display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; align-items: start; }
     #clips li button { justify-self: start; }
+    .clip-thumbnail { width: 110px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: #000; }
+    .clip-content { display: grid; gap: 10px; min-width: 0; }
+    .clip-select-label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.85rem; }
+    .clip-select { accent-color: var(--accent); }
     #approve-label { display: flex; gap: 8px; align-items: center; margin: 20px 0 12px; color: var(--muted); }
     #approve { accent-color: var(--accent); }
     #export-area { display: grid; gap: 14px; margin-top: 12px; }
     #outputs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
     #clip-preview-area, #metadata-area { margin-top: 20px; padding: 16px; border: 1px solid var(--border); border-radius: 16px; background: rgba(30, 41, 59, 0.45); display: grid; gap: 12px; }
-    #clip-preview { width: min(260px, 100%); aspect-ratio: 9 / 16; background: #000; border-radius: 12px; }
+    #clip-preview { width: min(420px, 100%); max-height: 70vh; aspect-ratio: 9 / 16; background: #000; border-radius: 12px; }
     #metadata-output { margin: 0; color: var(--text); line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
     .guide { margin-top: 14px; border: 1px solid var(--border); border-radius: 14px; background: rgba(30, 41, 59, 0.45); }
     .guide summary { padding: 12px 14px; cursor: pointer; font-weight: 600; }
@@ -136,6 +144,9 @@
     .summary-label { flex: 1; }
     .category-count { min-width: 28px; padding: 2px 8px; border-radius: 999px; background: #334155; color: var(--text); font-size: 0.8rem; text-align: center; }
     .library-content { padding: 0 16px 16px; }
+    .library-tools { display: grid; grid-template-columns: minmax(160px, 1fr) auto auto; gap: 10px; align-items: center; margin-bottom: 12px; }
+    .library-tools-two { grid-template-columns: minmax(160px, 1fr) auto; }
+    .library-tools .file-button { text-align: center; white-space: nowrap; }
     .shorts-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .shorts-header p { margin: 0; }
     .shorts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; margin-top: 14px; }
@@ -148,6 +159,9 @@
       .form-grid { grid-template-columns: 1fr; }
       .field-wide { grid-column: auto; }
       #analyze { width: 100%; }
+      .library-tools { grid-template-columns: 1fr; }
+      #clips li { grid-template-columns: 80px minmax(0, 1fr); }
+      .clip-thumbnail { width: 80px; }
       .shorts-header { align-items: flex-start; }
     }
     [hidden] { display: none !important; }
@@ -167,10 +181,16 @@
             <option value="gemini">Gemini</option>
           </select>
         </label>
+        <label class="field">Modèle IA
+          <select id="ai-model" aria-label="Modèle IA">
+            <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+          </select>
+        </label>
         <label class="field">Clé API <span id="ai-provider-label">Mistral</span> (optionnelle)
           <input id="mistral-key" type="password" autocomplete="off" placeholder="Colle ta clé ici">
         </label>
         <div class="settings-actions">
+          <button id="save-ai-model" class="secondary" type="button">Enregistrer le modèle</button>
           <button id="save-mistral-key" class="secondary" type="button">Enregistrer la clé</button>
           <button id="remove-mistral-key" class="danger" type="button" hidden>Retirer la clé</button>
         </div>
@@ -181,17 +201,18 @@
 
     <h2 class="section-title">Créer un Short</h2>
     <form id="analyze-form" class="form-grid">
-      <label class="field">Lien YouTube
-        <input id="url" type="url" required placeholder="https://www.youtube.com/watch?v=...">
+      <label class="field">Lien YouTube <span class="file-name">(facultatif pour une vidéo locale)</span>
+        <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=...">
       </label>
       <label class="field">Durée visée en secondes
         <input id="duration" type="number" min="15" max="90" value="40">
       </label>
       <div class="field field-wide">
         <span>Vidéo source</span>
-        <div class="file-drop">
+        <div id="file-drop" class="file-drop">
           <input id="video-file" type="file" accept="video/*" hidden>
           <button id="choose-video" class="file-button" type="button">Choisir une vidéo</button>
+          <span class="file-name">ou glisse-dépose une vidéo ici</span>
           <span id="file-name" class="file-name">Aucun fichier sélectionné</span>
         </div>
       </div>
@@ -211,7 +232,10 @@
       <button id="analyze" class="primary field-wide" type="submit">Analyser la vidéo</button>
     </form>
 
-    <div id="status" role="status" aria-live="polite">Sélectionne un lien et une vidéo pour commencer.</div>
+    <div class="status-row">
+      <div id="status" role="status" aria-live="polite">Sélectionne une vidéo pour commencer.</div>
+      <button id="retry-ai" class="secondary" type="button" hidden>Réessayer</button>
+    </div>
     <div id="operation-area" hidden>
       <progress id="operation-progress" aria-label="Opération en cours"></progress>
       <button id="cancel-operation" class="secondary" type="button">Annuler</button>
@@ -228,6 +252,9 @@
     </section>
     <label id="approve-label" hidden><input id="approve" type="checkbox"> J’ai vérifié les moments proposés</label>
     <div id="export-area" hidden>
+      <div class="settings-actions">
+        <button id="select-all-clips" class="secondary" type="button">Tout sélectionner</button>
+      </div>
       <label class="field">Qualité d’export
         <select id="quality">
           <option value="720">Rapide — 720 × 1280</option>
@@ -242,6 +269,15 @@
     <details id="shorts-library" class="library-section">
       <summary><span class="summary-label">Mes Shorts générés</span><span id="shorts-count" class="category-count">0</span></summary>
       <div class="library-content">
+        <div class="library-tools">
+          <input id="shorts-search" type="search" placeholder="Rechercher un Short" aria-label="Rechercher un Short">
+          <select id="shorts-sort" aria-label="Trier les Shorts">
+            <option value="recent">Plus récents</option>
+            <option value="name">Nom A–Z</option>
+            <option value="size">Taille décroissante</option>
+          </select>
+          <button id="download-shorts" class="file-button" type="button" hidden>Télécharger tout (.zip)</button>
+        </div>
         <div class="shorts-header">
           <p class="file-name">Tes exports verticaux 9:16.</p>
           <button id="refresh" class="secondary" type="button">Actualiser</button>
@@ -253,6 +289,14 @@
     <details id="uploads-library" class="library-section">
       <summary><span class="summary-label">Mes vidéos importées</span><span id="uploads-count" class="category-count">0</span></summary>
       <div class="library-content">
+        <div class="library-tools library-tools-two">
+          <input id="uploads-search" type="search" placeholder="Rechercher une vidéo" aria-label="Rechercher une vidéo">
+          <select id="uploads-sort" aria-label="Trier les vidéos importées">
+            <option value="recent">Plus récentes</option>
+            <option value="name">Nom A–Z</option>
+            <option value="size">Taille décroissante</option>
+          </select>
+        </div>
         <div class="shorts-header">
           <p class="file-name">Tes sources réutilisables depuis ton PC.</p>
           <button id="refresh-uploads" class="secondary" type="button">Actualiser</button>
@@ -271,6 +315,7 @@
     const approve = document.getElementById('approve');
     const exportArea = document.getElementById('export-area');
     const exportButton = document.getElementById('export');
+    const selectAllClipsButton = document.getElementById('select-all-clips');
     const quality = document.getElementById('quality');
     const outputs = document.getElementById('outputs');
     const fileInput = document.getElementById('video-file');
@@ -281,9 +326,14 @@
     const shortsEmpty = document.getElementById('shorts-empty');
     const shortsCount = document.getElementById('shorts-count');
     const refreshButton = document.getElementById('refresh');
+    const shortsSearch = document.getElementById('shorts-search');
+    const shortsSort = document.getElementById('shorts-sort');
+    const downloadShortsButton = document.getElementById('download-shorts');
     const uploadsGrid = document.getElementById('uploads-grid');
     const uploadsEmpty = document.getElementById('uploads-empty');
     const uploadsCount = document.getElementById('uploads-count');
+    const uploadsSearch = document.getElementById('uploads-search');
+    const uploadsSort = document.getElementById('uploads-sort');
     const refreshUploadsButton = document.getElementById('refresh-uploads');
     const metadataArea = document.getElementById('metadata-area');
     const metadataOutput = document.getElementById('metadata-output');
@@ -294,6 +344,9 @@
     const cancelOperationButton = document.getElementById('cancel-operation');
     const aiProviderSelect = document.getElementById('ai-provider');
     const aiProviderLabel = document.getElementById('ai-provider-label');
+    const aiModelSelect = document.getElementById('ai-model');
+    const saveAiModelButton = document.getElementById('save-ai-model');
+    const retryAiButton = document.getElementById('retry-ai');
     const mistralKeyInput = document.getElementById('mistral-key');
     const saveMistralKeyButton = document.getElementById('save-mistral-key');
     const removeMistralKeyButton = document.getElementById('remove-mistral-key');
@@ -313,6 +366,25 @@
     let activeOperation = null;
     let planGeneration = 0;
     let metadataGeneration = 0;
+    let retryAiType = null;
+    let retryMetadataAction = null;
+
+    const AI_MODEL_OPTIONS = {
+      mistral: ['mistral-small-latest', 'mistral-medium-latest', 'mistral-large-latest'],
+      gemini: ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-flash-latest'],
+    };
+
+    function clearAiRetry() {
+      retryAiType = null;
+      retryMetadataAction = null;
+      retryAiButton.hidden = true;
+    }
+
+    function showAiRetry(type, action = null) {
+      retryAiType = type;
+      retryMetadataAction = action;
+      retryAiButton.hidden = false;
+    }
 
     function showStatus(message, isError = false) {
       statusBox.textContent = message;
@@ -356,6 +428,25 @@
       }
     }
 
+    function getSelectedClipIndexes() {
+      return [...clipsBox.querySelectorAll('.clip-select:checked')]
+        .map((input) => Number(input.dataset.index))
+        .filter((index) => Number.isInteger(index))
+        .sort((a, b) => a - b);
+    }
+
+    function updateExportState() {
+      const count = getSelectedClipIndexes().length;
+      const exporting = activeOperation?.type === 'export';
+      selectAllClipsButton.disabled = exporting;
+      approve.disabled = exporting;
+      clipsBox.querySelectorAll('.clip-select').forEach((input) => { input.disabled = exporting; });
+      exportButton.disabled = Boolean(activeOperation) || !planId || !approve.checked || count === 0;
+      exportButton.textContent = count
+        ? `Exporter ${count} clip${count > 1 ? 's' : ''} en 9:16`
+        : 'Sélectionne au moins un clip';
+    }
+
     function beginOperation(type, cancellable = true) {
       if (activeOperation) cancelOperation(activeOperation);
       const operation = { type, controller: new AbortController(), cancellable };
@@ -366,7 +457,7 @@
       operationArea.hidden = false;
       cancelOperationButton.hidden = !cancellable;
       analyzeButton.disabled = true;
-      exportButton.disabled = true;
+      updateExportState();
       return operation;
     }
 
@@ -375,11 +466,12 @@
       activeOperation = null;
       operationArea.hidden = true;
       analyzeButton.disabled = false;
-      exportButton.disabled = !planId || !approve.checked;
+      updateExportState();
     }
 
     function invalidatePlan(clearClips = false) {
       metadataGeneration += 1;
+      clearAiRetry();
       planId = null;
       approve.checked = false;
       approveLabel.hidden = true;
@@ -388,6 +480,11 @@
       outputs.replaceChildren();
       metadataArea.hidden = true;
       metadataOutput.textContent = '';
+      clipPreview.pause();
+      clipPreview.onloadedmetadata = null;
+      clipPreview.ontimeupdate = null;
+      clipPreview.removeAttribute('src');
+      clipPreview.load();
       clipPreviewArea.hidden = true;
       if (clearClips) clipsBox.replaceChildren();
     }
@@ -401,6 +498,24 @@
 
     function formatSize(bytes) {
       return `${(bytes / 1024 / 1024).toFixed(1)} Mo`;
+    }
+
+    function applyLibraryView(grid, searchInput, sortSelect, emptyElement, emptyText) {
+      const query = searchInput.value.trim().toLowerCase();
+      const cards = [...grid.children];
+      cards.forEach((card) => {
+        card.hidden = Boolean(query) && !(card.dataset.search || '').includes(query);
+      });
+      const sort = sortSelect.value;
+      cards.sort((a, b) => {
+        if (sort === 'name') return a.dataset.name.localeCompare(b.dataset.name, undefined, { numeric: true, sensitivity: 'base' });
+        if (sort === 'size') return Number(b.dataset.size) - Number(a.dataset.size);
+        return Number(b.dataset.updated) - Number(a.dataset.updated);
+      });
+      cards.forEach((card) => grid.append(card));
+      const visible = cards.some((card) => !card.hidden);
+      emptyElement.hidden = visible;
+      emptyElement.textContent = query ? `Aucun résultat pour « ${searchInput.value.trim()} ».` : emptyText;
     }
 
     function selectedAiProvider() {
@@ -417,6 +532,20 @@
       return 'locale';
     }
 
+    function renderAiModels(provider, selectedModel) {
+      const options = AI_MODEL_OPTIONS[provider] || [];
+      const current = selectedModel || options[0] || '';
+      const models = [...new Set([current, ...options].filter(Boolean))];
+      aiModelSelect.replaceChildren();
+      models.forEach((model) => {
+        const option = document.createElement('option');
+        option.value = model;
+        option.textContent = model;
+        aiModelSelect.append(option);
+      });
+      aiModelSelect.value = current;
+    }
+
     async function loadMistralSettings() {
       const response = await apiFetch('/api/settings');
       const data = await response.json();
@@ -424,6 +553,8 @@
       const provider = data.aiProvider === 'gemini' ? 'gemini' : 'mistral';
       aiProviderSelect.value = provider;
       aiProviderLabel.textContent = aiProviderName(provider);
+      const model = data.models?.[provider] || data.aiModel;
+      renderAiModels(provider, model);
       const configured = provider === 'gemini' ? data.geminiConfigured : data.mistralConfigured;
       removeMistralKeyButton.hidden = !configured;
       mistralKeyStatus.textContent = configured
@@ -449,6 +580,31 @@
         await loadMistralSettings().catch(() => {});
       } finally {
         aiProviderSelect.disabled = false;
+      }
+    });
+
+    saveAiModelButton.addEventListener('click', async () => {
+      const provider = selectedAiProvider();
+      const model = aiModelSelect.value.trim();
+      if (!model) {
+        showStatus('Choisis un modèle IA.', true);
+        return;
+      }
+      saveAiModelButton.disabled = true;
+      try {
+        const response = await apiFetch('/api/settings/model', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ provider, model }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Enregistrement du modèle impossible.');
+        await loadMistralSettings();
+        showStatus(`Modèle ${aiProviderName(provider)} enregistré : ${data.model}.`);
+      } catch (error) {
+        showStatus(error.message, true);
+      } finally {
+        saveAiModelButton.disabled = false;
       }
     });
 
@@ -500,6 +656,12 @@
       }
     });
 
+    retryAiButton.addEventListener('click', () => {
+      if (activeOperation) return;
+      if (retryAiType === 'analysis') form.requestSubmit();
+      else if (retryAiType === 'metadata' && retryMetadataAction) retryMetadataAction();
+    });
+
     async function loadUploads() {
       const response = await apiFetch('/api/uploads');
       const data = await response.json();
@@ -510,6 +672,10 @@
       data.videos.forEach((video) => {
         const card = document.createElement('article');
         card.className = 'short-card';
+        card.dataset.name = video.name;
+        card.dataset.search = video.name.toLowerCase();
+        card.dataset.size = String(video.size);
+        card.dataset.updated = String(video.updatedAt || 0);
         const preview = document.createElement('video');
         preview.controls = true;
         preview.preload = 'metadata';
@@ -532,13 +698,19 @@
         card.append(preview, title, meta, use, remove);
         uploadsGrid.append(card);
       });
+      applyLibraryView(uploadsGrid, uploadsSearch, uploadsSort, uploadsEmpty, 'Aucune vidéo importée pour le moment.');
     }
 
     function selectExistingUpload(video) {
+      if (activeOperation?.type === 'upload') {
+        showStatus('Attends la fin de l’import avant de changer de vidéo.', true);
+        return;
+      }
       if (activeOperation) cancelOperation(activeOperation);
       planGeneration += 1;
       selectedUploadId = video.id;
       selectedVideoUrl = video.url;
+      urlInput.value = '';
       fileInput.value = '';
       fileName.textContent = video.name;
       invalidatePlan(true);
@@ -550,11 +722,16 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Impossible de charger les Shorts.');
       shortsCount.textContent = String(data.shorts.length);
+      downloadShortsButton.hidden = data.shorts.length === 0;
       shortsGrid.replaceChildren();
       shortsEmpty.hidden = data.shorts.length > 0;
       data.shorts.forEach((short) => {
         const card = document.createElement('article');
         card.className = 'short-card';
+        card.dataset.name = short.name;
+        card.dataset.search = short.name.toLowerCase();
+        card.dataset.size = String(short.size);
+        card.dataset.updated = String(short.updatedAt || 0);
         const video = document.createElement('video');
         video.controls = true;
         video.preload = 'metadata';
@@ -578,6 +755,7 @@
         card.append(video, title, meta, download, remove);
         shortsGrid.append(card);
       });
+      applyLibraryView(shortsGrid, shortsSearch, shortsSort, shortsEmpty, 'Aucun Short généré pour le moment.');
     }
 
     async function removeVideo(kind, id, label) {
@@ -593,6 +771,7 @@
           if (activeOperation && ['analyze', 'upload'].includes(activeOperation.type)) cancelOperation(activeOperation);
           selectedUploadId = null;
           selectedVideoUrl = null;
+          urlInput.value = '';
           fileInput.value = '';
           fileName.textContent = 'Aucun fichier sélectionné';
           invalidatePlan(true);
@@ -606,6 +785,8 @@
 
     async function generateClipMetadata(clip, button) {
       const generation = ++metadataGeneration;
+      const retryAction = () => generateClipMetadata(clip, button);
+      clearAiRetry();
       button.disabled = true;
       showStatus('Génération du titre, de la description et des hashtags…');
       try {
@@ -622,9 +803,14 @@
         metadataArea.hidden = false;
         const usedAi = data.mode === 'mistral' || data.mode === 'gemini';
         const fallbackNotice = data.notice || (!usedAi ? 'Génération locale : le texte conserve la langue de la transcription.' : '');
+        if (!usedAi && data.notice) showAiRetry('metadata', retryAction);
+        else clearAiRetry();
         showStatus(`Métadonnées générées (${aiModeLabel(data.mode)}). ${fallbackNotice}`, !usedAi && Boolean(data.notice));
       } catch (error) {
-        if (generation === metadataGeneration) showStatus(error.message, true);
+        if (generation === metadataGeneration) {
+          showStatus(error.message, true);
+          showAiRetry('metadata', retryAction);
+        }
       } finally {
         button.disabled = false;
       }
@@ -659,14 +845,21 @@
       };
     }
 
-    chooseVideoButton.addEventListener('click', () => fileInput.click());
-    fileInput.addEventListener('change', async () => {
-      const file = fileInput.files[0];
+    const fileDrop = document.getElementById('file-drop');
+
+    async function handleVideoFile(file) {
       if (!file) return;
+      fileInput.value = '';
+      if (activeOperation?.type === 'upload') {
+        showStatus('Attends la fin de l’import ou annule-le avant de choisir une autre vidéo.', true);
+        return;
+      }
       if (activeOperation) cancelOperation(activeOperation);
       planGeneration += 1;
+      const generation = planGeneration;
       selectedUploadId = null;
       selectedVideoUrl = null;
+      urlInput.value = '';
       invalidatePlan(true);
       fileName.textContent = `${file.name} (${formatSize(file.size)})`;
       showStatus('Envoi de la vidéo…');
@@ -679,7 +872,7 @@
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Envoi impossible.');
-        if (activeOperation !== operation) return;
+        if (activeOperation !== operation || generation !== planGeneration) return;
         selectedUploadId = data.uploadId;
         selectedVideoUrl = `/media/uploads/${data.uploadId}`;
         showStatus(`Vidéo prête : ${data.name}`);
@@ -689,6 +882,27 @@
       } finally {
         endOperation(operation);
       }
+    }
+
+    chooseVideoButton.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      if (file) handleVideoFile(file).catch((error) => showStatus(error.message, true));
+    });
+    ['dragenter', 'dragover'].forEach((type) => {
+      fileDrop.addEventListener(type, (event) => {
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+        fileDrop.classList.add('dragging');
+      });
+    });
+    ['dragleave', 'drop'].forEach((type) => {
+      fileDrop.addEventListener(type, () => fileDrop.classList.remove('dragging'));
+    });
+    fileDrop.addEventListener('drop', (event) => {
+      event.preventDefault();
+      const file = event.dataTransfer?.files?.[0];
+      if (file) handleVideoFile(file).catch((error) => showStatus(error.message, true));
     });
 
     form.addEventListener('submit', async (event) => {
@@ -717,16 +931,37 @@
         if (!response.ok) throw new Error(data.error || 'Analyse impossible.');
         if (activeOperation !== operation || generation !== planGeneration) return;
         planId = data.planId;
+        if (data.retryable) showAiRetry('analysis');
+        else clearAiRetry();
         showStatus(`Analyse ${aiModeLabel(data.mode)} : ${data.clips.length} moments proposés. ${data.notice || ''}`);
         clipsBox.replaceChildren();
         metadataArea.hidden = true;
         metadataOutput.textContent = '';
-        data.clips.forEach((clip) => {
+        data.clips.forEach((clip, index) => {
           const item = document.createElement('li');
+          const thumbnail = document.createElement('video');
+          thumbnail.className = 'clip-thumbnail';
+          thumbnail.src = selectedVideoUrl;
+          thumbnail.muted = true;
+          thumbnail.playsInline = true;
+          thumbnail.preload = 'metadata';
+          thumbnail.setAttribute('aria-label', `Miniature de ${clip.title}`);
+          thumbnail.addEventListener('loadedmetadata', () => { thumbnail.currentTime = clip.start; });
+          const content = document.createElement('div');
+          content.className = 'clip-content';
           const label = document.createElement('span');
           label.textContent = `${formatTime(clip.start)} → ${formatTime(clip.end)} | ${clip.title}`;
           const actions = document.createElement('div');
           actions.className = 'settings-actions';
+          const selectLabel = document.createElement('label');
+          selectLabel.className = 'clip-select-label';
+          const select = document.createElement('input');
+          select.type = 'checkbox';
+          select.className = 'clip-select';
+          select.checked = true;
+          select.dataset.index = String(index);
+          select.setAttribute('aria-label', `Exporter le clip ${index + 1}`);
+          selectLabel.append(select, document.createTextNode('Exporter'));
           const previewButton = document.createElement('button');
           previewButton.type = 'button';
           previewButton.className = 'secondary';
@@ -735,51 +970,81 @@
           const metadataButton = document.createElement('button');
           metadataButton.type = 'button';
           metadataButton.className = 'secondary';
-          metadataButton.textContent = 'Générer titre + description + #';
+          const hasMetadataText = Boolean(clip.text);
+          metadataButton.disabled = !hasMetadataText;
+          metadataButton.textContent = hasMetadataText ? 'Générer titre + description + #' : 'Métadonnées sans transcription';
+          if (!hasMetadataText) metadataButton.title = 'Ajoute un lien YouTube avec sous-titres pour générer des métadonnées IA.';
           metadataButton.addEventListener('click', () => generateClipMetadata(clip, metadataButton));
-          actions.append(previewButton, metadataButton);
-          item.append(label, actions);
+          actions.append(selectLabel, previewButton, metadataButton);
+          content.append(label, actions);
+          item.append(thumbnail, content);
           clipsBox.append(item);
         });
         approve.checked = false;
         approveLabel.hidden = false;
         exportArea.hidden = false;
-        exportButton.disabled = true;
+        updateExportState();
       } catch (error) {
-        if (error.name !== 'AbortError') showStatus(error.message, true);
+        if (error.name !== 'AbortError') {
+          showStatus(error.message, true);
+          showAiRetry('analysis');
+        }
       } finally {
         endOperation(operation);
       }
     });
 
+    selectAllClipsButton.addEventListener('click', () => {
+      if (activeOperation?.type === 'export') return;
+      planGeneration += 1;
+      outputs.replaceChildren();
+      clipsBox.querySelectorAll('.clip-select').forEach((input) => { input.checked = true; });
+      updateExportState();
+    });
+    clipsBox.addEventListener('change', (event) => {
+      if (!event.target.matches('.clip-select') || activeOperation?.type === 'export') return;
+      planGeneration += 1;
+      outputs.replaceChildren();
+      updateExportState();
+    });
     approve.addEventListener('change', () => {
-      exportButton.disabled = !planId || !approve.checked;
+      updateExportState();
     });
     urlInput.addEventListener('input', () => {
+      if (activeOperation?.type === 'upload') {
+        showStatus('Attends la fin de l’import avant de modifier le lien YouTube.', true);
+        return;
+      }
       planGeneration += 1;
       if (activeOperation && activeOperation.type !== 'upload') cancelOperation(activeOperation);
       invalidatePlan();
     });
     durationInput.addEventListener('input', () => {
+      if (activeOperation?.type === 'upload') {
+        showStatus('Attends la fin de l’import avant de modifier la durée.', true);
+        return;
+      }
       planGeneration += 1;
       if (activeOperation && activeOperation.type !== 'upload') cancelOperation(activeOperation);
       invalidatePlan();
     });
 
     exportButton.addEventListener('click', async () => {
-      if (!planId || !approve.checked) return;
+      const clipIndexes = getSelectedClipIndexes();
+      if (!planId || !approve.checked || !clipIndexes.length) return;
+      const generation = planGeneration;
       const operation = beginOperation('export');
       showStatus('Export en cours… cela peut prendre quelques minutes.');
       try {
         const response = await apiFetch('/api/export', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ planId, approve: true, quality: quality.value, requestId: operation.requestId }),
+          body: JSON.stringify({ planId, approve: true, quality: quality.value, clipIndexes, requestId: operation.requestId }),
           signal: operation.controller.signal,
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Export impossible.');
-        if (activeOperation !== operation) return;
+        if (activeOperation !== operation || generation !== planGeneration) return;
         outputs.replaceChildren();
         data.outputs.forEach((output) => {
           const link = document.createElement('a');
@@ -804,8 +1069,37 @@
       cancelOperation(activeOperation);
     });
 
+    downloadShortsButton.addEventListener('click', async () => {
+      downloadShortsButton.disabled = true;
+      try {
+        const response = await apiFetch('/api/shorts/download', { method: 'POST' });
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.error || 'Archive ZIP impossible à créer.');
+        }
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'clipfinder-shorts.zip';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showStatus('Archive ZIP téléchargée.');
+      } catch (error) {
+        showStatus(error.message, true);
+      } finally {
+        downloadShortsButton.disabled = false;
+      }
+    });
+
     refreshButton.addEventListener('click', () => loadShorts().catch((error) => showStatus(error.message, true)));
     refreshUploadsButton.addEventListener('click', () => loadUploads().catch((error) => showStatus(error.message, true)));
+    shortsSearch.addEventListener('input', () => applyLibraryView(shortsGrid, shortsSearch, shortsSort, shortsEmpty, 'Aucun Short généré pour le moment.'));
+    shortsSort.addEventListener('change', () => applyLibraryView(shortsGrid, shortsSearch, shortsSort, shortsEmpty, 'Aucun Short généré pour le moment.'));
+    uploadsSearch.addEventListener('input', () => applyLibraryView(uploadsGrid, uploadsSearch, uploadsSort, uploadsEmpty, 'Aucune vidéo importée pour le moment.'));
+    uploadsSort.addEventListener('change', () => applyLibraryView(uploadsGrid, uploadsSearch, uploadsSort, uploadsEmpty, 'Aucune vidéo importée pour le moment.'));
 
     const librarySections = document.querySelectorAll('.library-section');
     librarySections.forEach((section) => {
