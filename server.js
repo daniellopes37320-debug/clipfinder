@@ -6,10 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { analyzeVideo } from './lib/analyze.js';
 import { exportClips } from './lib/export.js';
 import { saveUpload, listUploads, deleteUpload, resolveUpload } from './lib/upload.js';
-import { listShorts, serveShort, deleteShort, createShortsZip } from './lib/shorts.js';
-import { generateVideoMetadata } from './lib/metadata.js';
+import { listShorts, serveShort, deleteShort, createShortsZip, resolveShort } from './lib/shorts.js';
+import { generateVideoMetadata, generateVideoMetadataBatch } from './lib/metadata.js';
 import { loadSettings, updateMistralApiKey, updateGeminiApiKey, setAiProvider, setAiModel } from './lib/settings.js';
-import { getAiProvider, getAiModel } from './lib/ai.js';
+import { getAiProvider, getAiModel, hasAiKey, testAiConnection } from './lib/ai.js';
+import { normalizePlanClips } from './lib/clips.js';
+import { createVideoThumbnail } from './lib/thumbnails.js';
 import { serveMedia } from './lib/media.js';
 import { httpError, publicError } from './lib/errors.js';
 
@@ -84,6 +86,9 @@ export function createServer({
   analyze = analyzeVideo,
   exportVideo = exportClips,
   generateMetadata = generateVideoMetadata,
+  generateMetadataBatch = generateVideoMetadataBatch,
+  testConnection = testAiConnection,
+  createThumbnail = createVideoThumbnail,
   updateSettings = updateMistralApiKey,
   updateGeminiSettings = updateGeminiApiKey,
   setProvider = setAiProvider,
@@ -102,6 +107,7 @@ export function createServer({
   const cancelledExports = new Set();
   const uploadRequests = new Map();
   const cancelledUploads = new Set();
+  const thumbnailCache = new Map();
   let exportInProgress = false;
   let activeExportController = null;
   let uploadInProgress = false;
@@ -113,6 +119,23 @@ export function createServer({
     plans.set(planId, safePlan);
     if (plans.size > 20) plans.delete(plans.keys().next().value);
     return planId;
+  }
+
+  async function serveThumbnail(req, res, filePath, start) {
+    const thumbnail = await createThumbnail(filePath, { start, cache: thumbnailCache });
+    res.writeHead(200, {
+      'content-type': thumbnail.contentType || 'image/jpeg',
+      'content-length': thumbnail.data.length,
+      'cache-control': 'private, max-age=3600',
+    });
+    res.end(req.method === 'HEAD' ? undefined : thumbnail.data);
+  }
+
+  function thumbnailStart(url) {
+    const value = url.searchParams.get('start') || '0';
+    const start = Number(value);
+    if (!Number.isFinite(start) || start < 0 || start > 86400) throw httpError(400, 'Position de miniature invalide.');
+    return start;
   }
 
   return http.createServer(async (req, res) => {
@@ -130,6 +153,18 @@ export function createServer({
       }
       if (req.method === 'GET' && url.pathname === '/api/session') {
         sendJson(res, 200, { csrfToken });
+        return;
+      }
+      if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname.startsWith('/api/thumbnails/upload/')) {
+        const id = decodeURIComponent(url.pathname.slice('/api/thumbnails/upload/'.length));
+        const video = await resolveUpload(uploadDir, id);
+        await serveThumbnail(req, res, video.path, thumbnailStart(url));
+        return;
+      }
+      if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname.startsWith('/api/thumbnails/short/')) {
+        const name = decodeURIComponent(url.pathname.slice('/api/thumbnails/short/'.length));
+        const filePath = await resolveShort(shortsDir, name);
+        await serveThumbnail(req, res, filePath, thumbnailStart(url));
         return;
       }
       if (req.method === 'GET' && url.pathname === '/api/shorts') {
@@ -163,6 +198,35 @@ export function createServer({
           },
         });
         return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/settings/test') {
+        const body = await readJson(req);
+        const requestedProvider = body.provider === undefined ? getAiProvider() : body.provider;
+        if (!['mistral', 'gemini'].includes(requestedProvider)) throw httpError(400, 'Fournisseur IA invalide.');
+        const requestedModel = body.model === undefined ? undefined : String(body.model).trim();
+        if (requestedModel !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(requestedModel)) {
+          throw httpError(400, 'Nom de modèle IA invalide.');
+        }
+        const otherProvider = requestedProvider === 'gemini' ? 'mistral' : 'gemini';
+        const candidates = [requestedProvider, otherProvider].filter((provider) => hasAiKey(provider));
+        if (!candidates.length) throw httpError(400, `Clé API ${requestedProvider === 'gemini' ? 'Gemini' : 'Mistral'} absente.`);
+        let firstError = null;
+        for (const provider of candidates) {
+          try {
+            const result = await testConnection({ provider, model: provider === requestedProvider ? requestedModel : undefined });
+            if (provider !== getAiProvider()) await setProvider(settingsPath, provider);
+            sendJson(res, 200, {
+              ok: true,
+              provider,
+              model: result?.model || getAiModel(provider),
+              fallback: provider !== requestedProvider,
+            });
+            return;
+          } catch (error) {
+            if (!firstError) firstError = error;
+          }
+        }
+        throw firstError || httpError(502, 'Test de connexion IA impossible.');
       }
       if (req.method === 'POST' && url.pathname === '/api/settings/mistral') {
         const body = await readJson(req);
@@ -297,11 +361,38 @@ export function createServer({
           uploadId: upload.id,
           target: body.duration,
           count: body.count,
+          localTranscription: body.localTranscription === true,
         });
         if (!result.plan || !Array.isArray(result.plan.clips)) throw httpError(502, 'Réponse d’analyse invalide.');
         await resolveUpload(uploadDir, upload.id);
         const planId = savePlan(result.plan, upload.id);
-        sendJson(res, 200, { planId, mode: result.mode, clips: result.clips, notice: result.notice, retryable: result.retryable === true });
+        sendJson(res, 200, {
+          planId,
+          mode: result.mode,
+          clips: result.clips,
+          notice: result.notice,
+          retryable: result.retryable === true,
+          duration: result.plan.duration,
+          transcriptionMode: result.transcriptionMode || result.plan.transcription || 'none',
+        });
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/metadata/batch') {
+        const body = await readJson(req);
+        if (!Array.isArray(body.clips) || body.clips.length < 1 || body.clips.length > 6) {
+          throw httpError(400, 'Sélectionne entre 1 et 6 clips pour les métadonnées groupées.');
+        }
+        const clips = body.clips.map((clip, index) => {
+          const excerpt = String(clip?.excerpt || clip?.text || '').trim();
+          if (!excerpt) throw httpError(400, `Clip ${index + 1} : extrait requis pour générer les métadonnées.`);
+          if (excerpt.length > 20000) throw httpError(413, `Clip ${index + 1} : extrait trop long.`);
+          return {
+            excerpt,
+            fallbackTitle: typeof clip?.title === 'string' ? clip.title.slice(0, 200) : '',
+          };
+        });
+        const result = await generateMetadataBatch({ clips });
+        sendJson(res, 200, result);
         return;
       }
       if (req.method === 'POST' && url.pathname === '/api/metadata') {
@@ -342,15 +433,18 @@ export function createServer({
           throw httpError(404, 'Plan introuvable ou expiré.');
         }
         let exportPlan = plan;
+        if (body.clips !== undefined) {
+          exportPlan = { ...plan, clips: normalizePlanClips(body.clips, { duration: plan.duration }) };
+        }
         if (body.clipIndexes !== undefined) {
-          if (!Array.isArray(plan.clips) || !Array.isArray(body.clipIndexes) || body.clipIndexes.length === 0) {
+          if (!Array.isArray(exportPlan.clips) || !Array.isArray(body.clipIndexes) || body.clipIndexes.length === 0) {
             throw httpError(400, 'Sélectionne au moins un clip à exporter.');
           }
           const indexes = body.clipIndexes;
-          if (indexes.some((index) => !Number.isInteger(index) || index < 0 || index >= plan.clips.length) || new Set(indexes).size !== indexes.length) {
+          if (indexes.some((index) => !Number.isInteger(index) || index < 0 || index >= exportPlan.clips.length) || new Set(indexes).size !== indexes.length) {
             throw httpError(400, 'Sélection de clips invalide.');
           }
-          exportPlan = { ...plan, clips: indexes.map((index) => plan.clips[index]) };
+          exportPlan = { ...exportPlan, clips: indexes.map((index) => exportPlan.clips[index]) };
         }
         const upload = await resolveUpload(uploadDir, plan.uploadId);
         if (exportInProgress) throw httpError(409, 'Un export est déjà en cours.');

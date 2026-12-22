@@ -19,15 +19,15 @@ npm install
 npm start
 ```
 
-Ouvre `http://127.0.0.1:3000`, choisis ou glisse-dépose une vidéo, puis ajoute éventuellement son lien YouTube. Le fichier est envoyé au serveur local, vérifié avec `ffprobe`, puis stocké dans `tmp/uploads`. Le navigateur ne transmet jamais de chemin de fichier : l’analyse utilise un `uploadId` et l’export utilise un `planId` conservé côté serveur. Sans lien YouTube, ClipFinder propose des moments estimés à partir de la durée et l’indique clairement.
+Ouvre `http://127.0.0.1:3000`, choisis ou glisse-dépose une vidéo, puis ajoute éventuellement son lien YouTube. Le fichier est envoyé au serveur local, vérifié avec `ffprobe`, puis stocké dans `tmp/uploads`. Le navigateur ne transmet jamais de chemin de fichier : l’analyse utilise un `uploadId` et l’export utilise un `planId` conservé côté serveur. Sans lien YouTube, ClipFinder propose par défaut des moments estimés à partir de la durée et l’indique clairement ; l’option Whisper locale permet une analyse du contenu.
 
 La bibliothèque regroupe **Mes Shorts générés** et **Mes vidéos importées** dans des catégories repliables avec recherche, tri et compteurs. Les Shorts ont un lecteur, un téléchargement individuel et un bouton **Télécharger tout (.zip)** pour récupérer toute la bibliothèque dans une archive protégée par token, limitée à 256 Mo.
 
 Pour supprimer aussi le fichier original sur ton PC, ouvre **Options avancées**, utilise **Choisir le dossier parent** dans **Chrome ou Edge**, indique le nom exact de la vidéo, puis confirme. Le navigateur utilise l’API File System Access avec `removeEntry()` sur le dossier ; la copie importée dans ClipFinder reste à supprimer séparément.
 
-Après l’analyse, utilise les miniatures et le **Aperçu** agrandi pour vérifier chaque segment. Coche les clips à exporter, valide ta sélection, choisis la qualité, puis lance l’export multiple. Les exports utilisent des noms uniques et des fichiers temporaires : ils ne remplacent pas les Shorts précédents. Un bouton **Annuler** est disponible pendant un upload ou un export.
+Après l’analyse, utilise les miniatures JPEG générées localement avec FFmpeg et le **Aperçu** agrandi pour vérifier chaque segment. Les images de bibliothèque sont chargées paresseusement. Tu peux modifier les temps de début et de fin, réorganiser les clips avec les flèches ou les supprimer avant l’export. Coche les clips à exporter, valide ta sélection, choisis la qualité, puis lance l’export multiple. Les exports utilisent des noms uniques et des fichiers temporaires : ils ne remplacent pas les Shorts précédents. Un bouton **Annuler** est disponible pendant un upload ou un export.
 
-Pour chaque extrait avec transcription, clique sur **Générer titre + description + #** pour obtenir un titre, une description et des hashtags basés sur son texte. Le bouton **Copier le texte** copie le résultat complet. Pour les clips estimés sans transcription, la génération IA est désactivée afin de ne pas inventer de métadonnées.
+Pour chaque extrait avec transcription, clique sur **Générer titre + description + #** pour obtenir un titre, une description et des hashtags basés sur son texte. Le bouton **Générer les métadonnées groupées** traite tous les clips sélectionnés dans une seule action. Le bouton **Copier le texte** copie le résultat complet. Pour les clips estimés sans transcription, la génération IA est désactivée afin de ne pas inventer de métadonnées.
 
 - **Rapide — 720 × 1280** : export par défaut avec preset `ultrafast`.
 - **Haute — 1080 × 1920** : export avec preset `veryfast`.
@@ -36,7 +36,7 @@ Les fichiers sont stockés dans `shorts/`. Les réponses de l’API contiennent 
 
 ## Clés IA et confidentialité
 
-Ouvre **Réglages IA** dans le site pour choisir **Mistral** ou **Gemini**, sélectionner le modèle, puis coller, enregistrer ou retirer la clé du fournisseur sélectionné. Le modèle est persisté avec les réglages. Le champ de clé est masqué et les clés ne sont jamais réaffichées ni renvoyées par l’API. En cas d’erreur IA, utilise **Réessayer** pour relancer la dernière action.
+Ouvre **Réglages IA** dans le site pour choisir **Mistral** ou **Gemini**, sélectionner le modèle, puis coller, enregistrer ou retirer la clé du fournisseur sélectionné. Le bouton **Tester la connexion IA** vérifie la clé et le modèle avec un appel minimal ; si le fournisseur actif échoue, l’autre fournisseur configuré est essayé et activé automatiquement. Le modèle est persisté avec les réglages. Le champ de clé est masqué et les clés ne sont jamais réaffichées ni renvoyées par l’API. En cas d’erreur IA, utilise **Réessayer** pour relancer la dernière action.
 
 Sous Windows, chaque clé est chiffrée avec **DPAPI** pour le compte utilisateur dans `tmp/settings.json`, qui est ignoré par Git. Sur les autres systèmes, les clés restent actives uniquement pour la session du serveur ; tu peux aussi définir les variables suivantes dans l’environnement :
 
@@ -47,6 +47,19 @@ Sous Windows, chaque clé est chiffrée avec **DPAPI** pour le compte utilisateu
 Gemini propose un palier gratuit via **Google AI Studio**, selon les quotas et les conditions du compte ; crée ta clé dans cette console et vérifie les limites avant utilisation. Mistral peut demander un abonnement ou un budget API : une erreur **402 / code 2314** signifie qu’un budget est requis. Vérifie la facturation et les crédits dans ta console Mistral ; ce n’est pas un problème de stockage de la clé dans ClipFinder.
 
 Si une clé du fournisseur actif est configurée, la transcription et les extraits sont envoyés à ce fournisseur. Les appels sont limités en fréquence et l’application revient à une génération locale en cas d’indisponibilité ou d’erreur. Sans clé, l’analyse et les métadonnées utilisent une génération locale gratuite. Les prompts IA demandent une rédaction **en français**, même pour une transcription anglaise ; en mode local, le texte conserve la langue de la transcription.
+
+## Transcription locale Whisper (facultative)
+
+Pour analyser le contenu d’une vidéo locale sans YouTube, installe [Whisper](https://github.com/openai/whisper) en ligne de commande et FFmpeg, puis coche **Utiliser Whisper en local pour transcrire une vidéo sans lien YouTube** avant l’analyse. Sans cette option, le comportement reste une estimation à partir de la durée. Si Whisper est absent ou échoue, ClipFinder le signale et conserve ce repli.
+
+Whisper est appelé localement, sans envoyer la vidéo à un service. Les variables facultatives sont :
+
+- `WHISPER_COMMAND` : exécutable Whisper compatible avec l’interface Python `whisper` (défaut : `whisper`).
+- `WHISPER_MODEL` : modèle local, `base` par défaut.
+- `WHISPER_LANGUAGE` : langue forcée, détection automatique par défaut.
+- `WHISPER_TIMEOUT_MS` : délai maximal de la transcription, 600000 ms par défaut.
+
+La même option est disponible dans le CLI avec `--local-transcription`.
 
 ## Limites des imports
 
@@ -62,7 +75,7 @@ Le serveur refuse également les fichiers dont le contenu n’est pas une vidéo
 
 ```bash
 node clipfinder.js analyze --url "https://www.youtube.com/watch?v=VIDEO_ID" --video "/chemin/vers/ma-video.mp4" --duration 40
-node clipfinder.js analyze --video "/chemin/vers/ma-video-locale.mp4" --duration 40
+node clipfinder.js analyze --video "/chemin/vers/ma-video-locale.mp4" --duration 40 --local-transcription
 node clipfinder.js export --plan clipfinder-plan.json --video "/chemin/vers/ma-video.mp4" --out ./shorts --quality 720 --approve
 ```
 

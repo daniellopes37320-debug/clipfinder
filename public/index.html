@@ -121,8 +121,12 @@
     #clips li button { justify-self: start; }
     .clip-thumbnail { width: 110px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: #000; }
     .clip-content { display: grid; gap: 10px; min-width: 0; }
+    .clip-time-fields { display: flex; flex-wrap: wrap; gap: 8px; }
+    .clip-time-fields label { display: grid; gap: 4px; color: var(--muted); font-size: 0.78rem; }
+    .clip-time { width: 104px; padding: 7px 9px; }
+    .clip-label { color: var(--text); font-size: 0.9rem; }
     .clip-select-label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.85rem; }
-    .clip-select { accent-color: var(--accent); }
+    .clip-select, .check-input { accent-color: var(--accent); }
     #approve-label { display: flex; gap: 8px; align-items: center; margin: 20px 0 12px; color: var(--muted); }
     #approve { accent-color: var(--accent); }
     #export-area { display: grid; gap: 14px; margin-top: 12px; }
@@ -151,7 +155,7 @@
     .shorts-header p { margin: 0; }
     .shorts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; margin-top: 14px; }
     .short-card { padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: rgba(30, 41, 59, 0.6); display: grid; gap: 8px; }
-    .short-card video { width: 100%; aspect-ratio: 9 / 16; background: #000; border-radius: 12px; }
+    .short-card video, .short-card img { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: #000; border-radius: 12px; }
     .short-card a, .short-card button { text-align: center; }
     @media (max-width: 640px) {
       body { padding: 16px 10px; }
@@ -191,6 +195,7 @@
         </label>
         <div class="settings-actions">
           <button id="save-ai-model" class="secondary" type="button">Enregistrer le modèle</button>
+          <button id="test-ai" class="secondary" type="button">Tester la connexion IA</button>
           <button id="save-mistral-key" class="secondary" type="button">Enregistrer la clé</button>
           <button id="remove-mistral-key" class="danger" type="button" hidden>Retirer la clé</button>
         </div>
@@ -207,6 +212,7 @@
       <label class="field">Durée visée en secondes
         <input id="duration" type="number" min="15" max="90" value="40">
       </label>
+      <label class="field field-wide clip-select-label"><input id="local-transcription" class="check-input" type="checkbox"> Utiliser Whisper en local pour transcrire une vidéo sans lien YouTube</label>
       <div class="field field-wide">
         <span>Vidéo source</span>
         <div id="file-drop" class="file-drop">
@@ -240,6 +246,7 @@
       <progress id="operation-progress" aria-label="Opération en cours"></progress>
       <button id="cancel-operation" class="secondary" type="button">Annuler</button>
     </div>
+    <p id="clips-help" class="file-name" hidden>Modifie les temps, utilise les flèches pour réorganiser ou supprime un clip avant l’export.</p>
     <ol id="clips"></ol>
     <section id="clip-preview-area" hidden>
       <h2>Aperçu du segment</h2>
@@ -254,6 +261,7 @@
     <div id="export-area" hidden>
       <div class="settings-actions">
         <button id="select-all-clips" class="secondary" type="button">Tout sélectionner</button>
+        <button id="batch-metadata" class="secondary" type="button">Générer les métadonnées groupées</button>
       </div>
       <label class="field">Qualité d’export
         <select id="quality">
@@ -356,6 +364,10 @@
     const originalFileNameInput = document.getElementById('original-file-name');
     const urlInput = document.getElementById('url');
     const durationInput = document.getElementById('duration');
+    const localTranscriptionInput = document.getElementById('local-transcription');
+    const batchMetadataButton = document.getElementById('batch-metadata');
+    const testAiButton = document.getElementById('test-ai');
+    const clipsHelp = document.getElementById('clips-help');
 
     let planId = null;
     let selectedUploadId = null;
@@ -368,6 +380,8 @@
     let metadataGeneration = 0;
     let retryAiType = null;
     let retryMetadataAction = null;
+    let currentClips = [];
+    let planDuration = 0;
 
     const AI_MODEL_OPTIONS = {
       mistral: ['mistral-small-latest', 'mistral-medium-latest', 'mistral-large-latest'],
@@ -440,7 +454,8 @@
       const exporting = activeOperation?.type === 'export';
       selectAllClipsButton.disabled = exporting;
       approve.disabled = exporting;
-      clipsBox.querySelectorAll('.clip-select').forEach((input) => { input.disabled = exporting; });
+      clipsBox.querySelectorAll('.clip-select, .clip-time, .clip-action').forEach((input) => { input.disabled = exporting; });
+      batchMetadataButton.disabled = Boolean(activeOperation) || currentClips.length === 0;
       exportButton.disabled = Boolean(activeOperation) || !planId || !approve.checked || count === 0;
       exportButton.textContent = count
         ? `Exporter ${count} clip${count > 1 ? 's' : ''} en 9:16`
@@ -486,7 +501,15 @@
       clipPreview.removeAttribute('src');
       clipPreview.load();
       clipPreviewArea.hidden = true;
-      if (clearClips) clipsBox.replaceChildren();
+      batchMetadataButton.disabled = true;
+      if (clearClips) {
+        currentClips = [];
+        planDuration = 0;
+        clipsBox.replaceChildren();
+        clipsHelp.hidden = true;
+        approveLabel.hidden = true;
+        exportArea.hidden = true;
+      }
     }
 
     function formatTime(seconds) {
@@ -656,6 +679,30 @@
       }
     });
 
+    testAiButton.addEventListener('click', async () => {
+      const provider = selectedAiProvider();
+      const model = aiModelSelect.value.trim();
+      testAiButton.disabled = true;
+      showStatus(`Test de connexion ${aiProviderName(provider)}…`);
+      try {
+        const response = await apiFetch('/api/settings/test', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ provider, model }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Test de connexion impossible.');
+        await loadMistralSettings();
+        showStatus(data.fallback
+          ? `Connexion réussie avec ${aiProviderName(data.provider)}. Bascule automatique effectuée ; modèle ${data.model}.`
+          : `Connexion ${aiProviderName(data.provider)} validée avec le modèle ${data.model}.`);
+      } catch (error) {
+        showStatus(error.message, true);
+      } finally {
+        testAiButton.disabled = false;
+      }
+    });
+
     retryAiButton.addEventListener('click', () => {
       if (activeOperation) return;
       if (retryAiType === 'analysis') form.requestSubmit();
@@ -676,10 +723,11 @@
         card.dataset.search = video.name.toLowerCase();
         card.dataset.size = String(video.size);
         card.dataset.updated = String(video.updatedAt || 0);
-        const preview = document.createElement('video');
-        preview.controls = true;
-        preview.preload = 'metadata';
-        preview.src = video.url;
+        const preview = document.createElement('img');
+        preview.className = 'library-thumbnail';
+        if (video.thumbnailUrl) preview.src = video.thumbnailUrl;
+        preview.alt = `Miniature de ${video.name}`;
+        preview.loading = 'lazy';
         const title = document.createElement('strong');
         title.textContent = video.name;
         const meta = document.createElement('span');
@@ -732,11 +780,11 @@
         card.dataset.search = short.name.toLowerCase();
         card.dataset.size = String(short.size);
         card.dataset.updated = String(short.updatedAt || 0);
-        const video = document.createElement('video');
-        video.controls = true;
-        video.preload = 'metadata';
-        video.playsInline = true;
-        video.src = short.url;
+        const preview = document.createElement('img');
+        preview.className = 'library-thumbnail';
+        if (short.thumbnailUrl) preview.src = short.thumbnailUrl;
+        preview.alt = `Miniature de ${short.name}`;
+        preview.loading = 'lazy';
         const title = document.createElement('strong');
         title.textContent = short.name;
         const meta = document.createElement('span');
@@ -752,7 +800,7 @@
         remove.className = 'danger';
         remove.textContent = 'Supprimer';
         remove.addEventListener('click', () => removeVideo('short', short.name, short.name));
-        card.append(video, title, meta, download, remove);
+        card.append(preview, title, meta, download, remove);
         shortsGrid.append(card);
       });
       applyLibraryView(shortsGrid, shortsSearch, shortsSort, shortsEmpty, 'Aucun Short généré pour le moment.');
@@ -825,6 +873,158 @@
         showStatus('Copie impossible. Sélectionne le texte affiché ci-dessus.', true);
       }
     });
+
+    batchMetadataButton.addEventListener('click', async () => {
+      if (activeOperation) return;
+      const indexes = getSelectedClipIndexes();
+      if (!indexes.length) {
+        showStatus('Sélectionne au moins un clip pour générer des métadonnées groupées.', true);
+        return;
+      }
+      const selectedClips = indexes.map((index) => currentClips[index]);
+      if (selectedClips.some((clip) => !clip?.text)) {
+        showStatus('Les métadonnées groupées nécessitent une transcription pour chaque clip sélectionné.', true);
+        return;
+      }
+      const generation = ++metadataGeneration;
+      const retryAction = () => batchMetadataButton.click();
+      clearAiRetry();
+      batchMetadataButton.disabled = true;
+      showStatus('Génération groupée des titres, descriptions et hashtags…');
+      try {
+        const response = await apiFetch('/api/metadata/batch', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ clips: selectedClips.map((clip) => ({ text: clip.text, title: clip.title })) }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Génération groupée impossible.');
+        if (generation !== metadataGeneration) return;
+        if (!Array.isArray(data.results)) throw new Error('Réponse de métadonnées groupées invalide.');
+        metadataOutput.textContent = data.results.map((result) => {
+          const clip = selectedClips[result.index];
+          const originalIndex = indexes[result.index];
+          const hashtags = Array.isArray(result.hashtags) ? result.hashtags.join(' ') : result.hashtags;
+          return `Clip ${Number(originalIndex) + 1} — ${clip ? clip.title : ''}\nTitre : ${result.title}\n\nDescription : ${result.description}\n\nHashtags : ${hashtags || ''}`;
+        }).join('\n\n');
+        metadataArea.hidden = false;
+        const usedAi = data.mode === 'mistral' || data.mode === 'gemini';
+        const fallbackNotice = data.notice || (!usedAi ? 'Génération locale : le texte conserve la langue de la transcription.' : '');
+        if (!usedAi && data.notice) showAiRetry('metadata', retryAction);
+        else clearAiRetry();
+        showStatus(`Métadonnées groupées générées (${aiModeLabel(data.mode)}). ${fallbackNotice}`, !usedAi && Boolean(data.notice));
+      } catch (error) {
+        if (generation === metadataGeneration) {
+          showStatus(error.message, true);
+          showAiRetry('metadata', retryAction);
+        }
+      } finally {
+        batchMetadataButton.disabled = false;
+        updateExportState();
+      }
+    });
+
+    function clipThumbnailUrl(clip) {
+      if (!selectedUploadId) return '';
+      return `/api/thumbnails/upload/${encodeURIComponent(selectedUploadId)}?start=${encodeURIComponent(String(clip.start))}`;
+    }
+
+    function markClipEdited() {
+      planGeneration += 1;
+      metadataGeneration += 1;
+      clearAiRetry();
+      outputs.replaceChildren();
+      approve.checked = false;
+      metadataArea.hidden = true;
+      metadataOutput.textContent = '';
+      updateExportState();
+    }
+
+    function renderClips() {
+      clipsBox.replaceChildren();
+      clipsHelp.hidden = currentClips.length === 0;
+      approveLabel.hidden = currentClips.length === 0;
+      exportArea.hidden = currentClips.length === 0;
+      currentClips.forEach((clip, index) => {
+        const item = document.createElement('li');
+        const thumbnail = document.createElement('img');
+        thumbnail.className = 'clip-thumbnail';
+        thumbnail.src = clipThumbnailUrl(clip);
+        thumbnail.alt = `Miniature de ${clip.title}`;
+        thumbnail.loading = 'lazy';
+        const content = document.createElement('div');
+        content.className = 'clip-content';
+        const label = document.createElement('span');
+        label.className = 'clip-label';
+        label.textContent = `${formatTime(clip.start)} → ${formatTime(clip.end)} | ${clip.title}`;
+        const timeFields = document.createElement('div');
+        timeFields.className = 'clip-time-fields';
+        ['start', 'end'].forEach((field) => {
+          const timeLabel = document.createElement('label');
+          const input = document.createElement('input');
+          input.type = 'number';
+          input.min = '0';
+          input.step = '0.1';
+          input.value = String(clip[field]);
+          input.className = 'clip-time';
+          input.dataset.index = String(index);
+          input.dataset.field = field;
+          input.setAttribute('aria-label', `${field === 'start' ? 'Début' : 'Fin'} du clip ${index + 1} en secondes`);
+          timeLabel.append(document.createTextNode(field === 'start' ? 'Début (s)' : 'Fin (s)'), input);
+          timeFields.append(timeLabel);
+        });
+        const actions = document.createElement('div');
+        actions.className = 'settings-actions';
+        const selectLabel = document.createElement('label');
+        selectLabel.className = 'clip-select-label';
+        const select = document.createElement('input');
+        select.type = 'checkbox';
+        select.className = 'clip-select';
+        select.checked = true;
+        select.dataset.index = String(index);
+        select.setAttribute('aria-label', `Exporter le clip ${index + 1}`);
+        selectLabel.append(select, document.createTextNode('Exporter'));
+        const previewButton = document.createElement('button');
+        previewButton.type = 'button';
+        previewButton.className = 'secondary';
+        previewButton.textContent = 'Aperçu';
+        previewButton.addEventListener('click', () => previewClip(clip));
+        const metadataButton = document.createElement('button');
+        metadataButton.type = 'button';
+        metadataButton.className = 'secondary';
+        const hasMetadataText = Boolean(clip.text);
+        metadataButton.disabled = !hasMetadataText;
+        metadataButton.textContent = hasMetadataText ? 'Générer titre + description + #' : 'Métadonnées sans transcription';
+        if (!hasMetadataText) metadataButton.title = 'Utilise une transcription YouTube ou Whisper local pour générer des métadonnées.';
+        metadataButton.addEventListener('click', () => generateClipMetadata(clip, metadataButton));
+        const upButton = document.createElement('button');
+        upButton.type = 'button';
+        upButton.className = 'secondary clip-action';
+        upButton.dataset.action = 'up';
+        upButton.dataset.index = String(index);
+        upButton.textContent = '↑';
+        upButton.setAttribute('aria-label', `Monter le clip ${index + 1}`);
+        const downButton = document.createElement('button');
+        downButton.type = 'button';
+        downButton.className = 'secondary clip-action';
+        downButton.dataset.action = 'down';
+        downButton.dataset.index = String(index);
+        downButton.textContent = '↓';
+        downButton.setAttribute('aria-label', `Descendre le clip ${index + 1}`);
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'danger clip-action';
+        deleteButton.dataset.action = 'delete';
+        deleteButton.dataset.index = String(index);
+        deleteButton.textContent = 'Supprimer';
+        deleteButton.setAttribute('aria-label', `Supprimer le clip ${index + 1}`);
+        actions.append(selectLabel, previewButton, metadataButton, upButton, downButton, deleteButton);
+        content.append(label, timeFields, actions);
+        item.append(thumbnail, content);
+        clipsBox.append(item);
+      });
+      updateExportState();
+    }
 
     function previewClip(clip) {
       if (!selectedVideoUrl) {
@@ -924,6 +1124,7 @@
             uploadId: selectedUploadId,
             duration: Number(durationInput.value),
             count: 3,
+            localTranscription: localTranscriptionInput.checked,
           }),
           signal: operation.controller.signal,
         });
@@ -934,52 +1135,12 @@
         if (data.retryable) showAiRetry('analysis');
         else clearAiRetry();
         showStatus(`Analyse ${aiModeLabel(data.mode)} : ${data.clips.length} moments proposés. ${data.notice || ''}`);
+        currentClips = data.clips.map((clip) => ({ ...clip }));
+        planDuration = Number(data.duration) || Math.max(0, ...currentClips.map((clip) => Number(clip.end) || 0));
         clipsBox.replaceChildren();
         metadataArea.hidden = true;
         metadataOutput.textContent = '';
-        data.clips.forEach((clip, index) => {
-          const item = document.createElement('li');
-          const thumbnail = document.createElement('video');
-          thumbnail.className = 'clip-thumbnail';
-          thumbnail.src = selectedVideoUrl;
-          thumbnail.muted = true;
-          thumbnail.playsInline = true;
-          thumbnail.preload = 'metadata';
-          thumbnail.setAttribute('aria-label', `Miniature de ${clip.title}`);
-          thumbnail.addEventListener('loadedmetadata', () => { thumbnail.currentTime = clip.start; });
-          const content = document.createElement('div');
-          content.className = 'clip-content';
-          const label = document.createElement('span');
-          label.textContent = `${formatTime(clip.start)} → ${formatTime(clip.end)} | ${clip.title}`;
-          const actions = document.createElement('div');
-          actions.className = 'settings-actions';
-          const selectLabel = document.createElement('label');
-          selectLabel.className = 'clip-select-label';
-          const select = document.createElement('input');
-          select.type = 'checkbox';
-          select.className = 'clip-select';
-          select.checked = true;
-          select.dataset.index = String(index);
-          select.setAttribute('aria-label', `Exporter le clip ${index + 1}`);
-          selectLabel.append(select, document.createTextNode('Exporter'));
-          const previewButton = document.createElement('button');
-          previewButton.type = 'button';
-          previewButton.className = 'secondary';
-          previewButton.textContent = 'Aperçu';
-          previewButton.addEventListener('click', () => previewClip(clip));
-          const metadataButton = document.createElement('button');
-          metadataButton.type = 'button';
-          metadataButton.className = 'secondary';
-          const hasMetadataText = Boolean(clip.text);
-          metadataButton.disabled = !hasMetadataText;
-          metadataButton.textContent = hasMetadataText ? 'Générer titre + description + #' : 'Métadonnées sans transcription';
-          if (!hasMetadataText) metadataButton.title = 'Ajoute un lien YouTube avec sous-titres pour générer des métadonnées IA.';
-          metadataButton.addEventListener('click', () => generateClipMetadata(clip, metadataButton));
-          actions.append(selectLabel, previewButton, metadataButton);
-          content.append(label, actions);
-          item.append(thumbnail, content);
-          clipsBox.append(item);
-        });
+        renderClips();
         approve.checked = false;
         approveLabel.hidden = false;
         exportArea.hidden = false;
@@ -1001,11 +1162,52 @@
       clipsBox.querySelectorAll('.clip-select').forEach((input) => { input.checked = true; });
       updateExportState();
     });
+    clipsBox.addEventListener('click', (event) => {
+      const button = event.target.closest?.('button[data-action]');
+      if (!button || activeOperation?.type === 'export') return;
+      const index = Number(button.dataset.index);
+      if (!Number.isInteger(index) || !currentClips[index]) return;
+      const action = button.dataset.action;
+      if (action === 'up' && index > 0) [currentClips[index - 1], currentClips[index]] = [currentClips[index], currentClips[index - 1]];
+      else if (action === 'down' && index < currentClips.length - 1) [currentClips[index + 1], currentClips[index]] = [currentClips[index], currentClips[index + 1]];
+      else if (action === 'delete') currentClips.splice(index, 1);
+      else return;
+      markClipEdited();
+      renderClips();
+      showStatus('Clip mis à jour. Vérifie de nouveau les moments avant l’export.');
+    });
     clipsBox.addEventListener('change', (event) => {
-      if (!event.target.matches('.clip-select') || activeOperation?.type === 'export') return;
-      planGeneration += 1;
-      outputs.replaceChildren();
-      updateExportState();
+      if (activeOperation?.type === 'export') return;
+      if (event.target.matches('.clip-select')) {
+        planGeneration += 1;
+        outputs.replaceChildren();
+        updateExportState();
+        return;
+      }
+      if (!event.target.matches('.clip-time')) return;
+      const index = Number(event.target.dataset.index);
+      const field = event.target.dataset.field;
+      const clip = currentClips[index];
+      const value = event.target.value.trim() === '' ? Number.NaN : Number(event.target.value);
+      markClipEdited();
+      if (!clip || !['start', 'end'].includes(field) || !Number.isFinite(value) || value < 0) {
+        showStatus('Les temps des clips doivent être des nombres positifs.', true);
+        renderClips();
+        return;
+      }
+      const start = field === 'start' ? value : clip.start;
+      const end = field === 'end' ? value : clip.end;
+      if (end - start < 1 || end - start > 95 || (planDuration > 0 && end > planDuration)) {
+        showStatus('Bornes invalides : la fin doit suivre le début, avec une durée de 1 à 95 secondes.', true);
+        renderClips();
+        return;
+      }
+      clip[field] = value;
+      const item = clipsBox.children[index];
+      const label = item?.querySelector('.clip-label');
+      if (label) label.textContent = `${formatTime(clip.start)} → ${formatTime(clip.end)} | ${clip.title}`;
+      const thumbnail = item?.querySelector('.clip-thumbnail');
+      if (thumbnail) thumbnail.src = clipThumbnailUrl(clip);
     });
     approve.addEventListener('change', () => {
       updateExportState();
@@ -1039,7 +1241,7 @@
         const response = await apiFetch('/api/export', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ planId, approve: true, quality: quality.value, clipIndexes, requestId: operation.requestId }),
+          body: JSON.stringify({ planId, approve: true, quality: quality.value, clipIndexes, clips: currentClips, requestId: operation.requestId }),
           signal: operation.controller.signal,
         });
         const data = await response.json();

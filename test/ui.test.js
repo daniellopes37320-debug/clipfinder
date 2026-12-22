@@ -39,4 +39,11 @@ test('interface accessible et operations asynchrones protégées', () => {
   assert.match(html, /clip-select/);
   assert.match(html, /clipIndexes/);
   assert.doesNotMatch(html, /id="url"[^>]*required/);
+  assert.match(html, /id="local-transcription"/);
+  assert.match(html, /id="batch-metadata"/);
+  assert.match(html, /id="test-ai"/);
+  assert.match(html, /clip-time/);
+  assert.match(html, /clip-action/);
+  assert.match(html, /document\.createElement\('img'\)/);
+  assert.match(html, /clips: currentClips/);
 });

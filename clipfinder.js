@@ -28,7 +28,7 @@ function formatTime(seconds) {
 
 function usage() {
   console.log(`Usage :
-  node clipfinder.js analyze [--url <lien-youTube>] --video <fichier-source> [--duration 40] [--count 3] [--out clipfinder-plan.json]
+  node clipfinder.js analyze [--url <lien-youTube>] --video <fichier-source> [--duration 40] [--count 3] [--local-transcription] [--out clipfinder-plan.json]
   node clipfinder.js export --plan clipfinder-plan.json --video <fichier-source> --out ./shorts --quality 720 --approve`);
 }
 
@@ -41,7 +41,7 @@ async function main() {
     const target = Number(option(args, 'duration', '40'));
     const count = Number(option(args, 'count', '3'));
     if (!video) throw new Error('Option --video requise pour lire la durée et les dimensions de la source.');
-    const { plan, mode, clips, notice } = await analyzeVideo({ url, video, target, count });
+    const { plan, mode, clips, notice } = await analyzeVideo({ url, video, target, count, localTranscription: hasFlag(args, 'local-transcription') });
     if (notice) console.warn(notice);
     await fs.writeFile(output, `${JSON.stringify(plan, null, 2)}\n`);
     const providerLabel = mode === 'gemini' ? 'Gemini' : mode === 'mistral' ? 'Mistral' : 'locale';
