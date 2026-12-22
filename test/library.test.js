@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createZip } from '../lib/zip.js';
+import { createZip, readZip } from '../lib/zip.js';
 import { createShortsZip } from '../lib/shorts.js';
 import { makeTestServer } from '../test-support/helpers.js';
 
@@ -18,6 +18,14 @@ test('le ZIP est structuré avec les noms et contenus des fichiers', () => {
   assert.ok(zip.includes(Buffer.from('b.txt')));
   assert.ok(zip.includes(Buffer.from('hello')));
   assert.ok(zip.includes(Buffer.from('world')));
+});
+
+test('la lecture ZIP vérifie les contenus et rejette une archive corrompue', () => {
+  const zip = createZip([{ name: 'a.txt', data: Buffer.from('hello') }]);
+  assert.equal(readZip(zip)[0].data.toString('utf8'), 'hello');
+  const corrupted = Buffer.from(zip);
+  corrupted[35] = 'j'.charCodeAt(0);
+  assert.throws(() => readZip(corrupted), /Contrôle ZIP invalide/);
 });
 
 test('la bibliothèque produit et sert un ZIP de tous les Shorts', async () => {

@@ -27,12 +27,20 @@ Pour supprimer aussi le fichier original sur ton PC, ouvre **Options avancées**
 
 Après l’analyse, utilise les miniatures JPEG générées localement avec FFmpeg et le **Aperçu** agrandi pour vérifier chaque segment. Les images de bibliothèque sont chargées paresseusement. Tu peux modifier les temps de début et de fin, réorganiser les clips avec les flèches ou les supprimer avant l’export. La case **Détecter les silences avec FFmpeg** affine les coupes en retirant les passages silencieux. Les plans sont automatiquement enregistrés dans `tmp/plans` ; la catégorie **Mes plans de clips** permet de les rouvrir, de les modifier et de les supprimer. Coche les clips à exporter, valide ta sélection, choisis la qualité, puis lance l’export multiple. La barre de progression indique les clips terminés et **Annuler** interrompt l’export en cours en conservant les clips déjà terminés. Les exports utilisent des noms uniques et des fichiers temporaires : ils ne remplacent pas les Shorts précédents.
 
-Pour chaque extrait avec transcription, clique sur **Générer titre + description + #** pour obtenir un titre, une description et des hashtags basés sur son texte. Le bouton **Générer les métadonnées groupées** traite tous les clips sélectionnés dans une seule action. Le bouton **Copier le texte** copie le résultat complet. Pour les clips estimés sans transcription, la génération IA est désactivée afin de ne pas inventer de métadonnées.
+Pour chaque extrait avec transcription, clique sur **Générer titre + description + #** pour obtenir un titre, une description et des hashtags basés sur son texte. Le bouton **Générer les métadonnées groupées** traite tous les clips sélectionnés dans une seule action. Le bouton **Copier le texte** copie le résultat complet. Les métadonnées générées sont rattachées au clip et enregistrées avec le plan. Pour les clips estimés sans transcription, la génération IA est désactivée afin de ne pas inventer de métadonnées.
 
 - **Rapide — 720 × 1280** : export par défaut avec preset `ultrafast`.
 - **Haute — 1080 × 1920** : export avec preset `veryfast`.
 
 Les fichiers sont stockés dans `shorts/`. Les réponses de l’API contiennent des URL locales, jamais de chemins absolus.
+
+## Sauvegarde, historique et analyses hors-ligne
+
+La section **Sauvegarde locale** télécharge une archive ZIP contenant les réglages non secrets, les plans et leurs métadonnées, l’historique des exports et le cache d’analyses. Les clés API, les mots de passe, les jetons et les vidéos ne sont jamais inclus. Pour restaurer, choisis une archive `.zip` puis clique sur **Restaurer la sauvegarde** : les vidéos importées ne sont pas modifiées et les secrets déjà configurés sont conservés. L’archive est limitée à 50 Mo.
+
+La catégorie **Historique des exports** indique le nombre d’exports terminés, les clips, leur durée et leur taille, ainsi que le détail des exports réussis, annulés ou en échec. Les miniatures des vidéos importées et des Shorts peuvent être rechargées à une position précise en indiquant une seconde dans le champ **Miniature à la seconde**.
+
+Coche **Analyser hors-ligne avec le cache local** pour réutiliser une analyse déjà enregistrée sans appeler le service de transcription ou l’IA. Le cache conserve 100 entrées pendant 7 jours maximum ; si l’analyse demandée est absente, ClipFinder refuse l’opération hors-ligne au lieu d’envoyer la vidéo. Le bouton **Vider le cache d’analyses** supprime ces entrées locales.
 
 ## Sous-titres SRT/VTT
 
@@ -103,7 +111,7 @@ npm run check
 npm test
 ```
 
-Les tests couvrent la sécurité des requêtes, les chemins arbitraires, les uploads, les ranges média, les exports FFmpeg et sélectifs, la clé chiffrée, les modèles IA, l’analyse locale, les silences, les plans persistants, les SRT/VTT, la progression des exports, les réglages Whisper, les archives ZIP et l’interface. Le test d’intégration FFmpeg est ignoré si FFmpeg est absent. La CI exécute les contrôles sur Node 18, 20 et 22.
+Les tests couvrent la sécurité des requêtes, les chemins arbitraires, les uploads, les ranges média, les exports FFmpeg et sélectifs, la clé chiffrée, les modèles IA, l’analyse locale, les silences, les plans persistants, les SRT/VTT, la progression des exports, les réglages Whisper, les archives ZIP, la sauvegarde/restauration, l’historique, le cache hors-ligne et l’interface. Le test d’intégration FFmpeg est ignoré si FFmpeg est absent. La CI exécute les contrôles sur Node 18, 20 et 22.
 
 ## Droits
 

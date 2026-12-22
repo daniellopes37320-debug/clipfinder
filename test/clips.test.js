@@ -8,11 +8,12 @@ import { normalizePlanClips } from '../lib/clips.js';
 
 test('la validation des clips édités borne les temps et les métadonnées', () => {
   const clips = normalizePlanClips([
-    { start: 2.5, end: 12.5, title: 'Édité', text: 'Texte', score: 140 },
+    { start: 2.5, end: 12.5, title: 'Édité', text: 'Texte', score: 140, metadata: { title: 'Titre', description: 'Description', hashtags: ['#Test'] } },
   ], { duration: 30 });
   assert.equal(clips[0].start, 2.5);
   assert.equal(clips[0].end, 12.5);
   assert.equal(clips[0].score, 100);
+  assert.deepEqual(clips[0].metadata, { title: 'Titre', description: 'Description', hashtags: ['#Test'] });
   assert.throws(() => normalizePlanClips([{ start: 0, end: 31 }], { duration: 30 }), (error) => error.statusCode === 400);
   assert.throws(() => normalizePlanClips([{ start: 4, end: 4 }]), (error) => error.statusCode === 400);
   assert.throws(() => normalizePlanClips([]), (error) => error.statusCode === 400);

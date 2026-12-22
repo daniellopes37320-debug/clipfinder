@@ -57,4 +57,11 @@ test('interface accessible et operations asynchrones protégées', () => {
   assert.match(html, /\/api\/plans/);
   assert.match(html, /\/api\/subtitles\/export/);
   assert.match(html, /pollExportProgress/);
+  assert.match(html, /id="backup-download"/);
+  assert.match(html, /id="backup-restore"/);
+  assert.match(html, /id="offline-analysis"/);
+  assert.match(html, /offline: offlineAnalysisInput.checked/);
+  assert.match(html, /createThumbnailPicker/);
+  assert.match(html, /\/api\/history/);
+  assert.match(html, /id="history-library"/);
 });

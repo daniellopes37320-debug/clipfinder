@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server.js",
     "cli": "node clipfinder.js",
-    "check": "node --check clipfinder.js && node --check server.js && node --check lib/analyze.js && node --check lib/video.js && node --check lib/highlights.js && node --check lib/export.js && node --check lib/upload.js && node --check lib/shorts.js && node --check lib/metadata.js && node --check lib/settings.js && node --check lib/errors.js && node --check lib/media.js && node --check lib/ai.js && node --check lib/zip.js && node --check lib/clips.js && node --check lib/thumbnails.js && node --check lib/transcription.js && node --check lib/silence.js && node --check lib/subtitles.js && node --check lib/plans.js",
+    "check": "node --check clipfinder.js && node --check server.js && node --check lib/analyze.js && node --check lib/video.js && node --check lib/highlights.js && node --check lib/export.js && node --check lib/upload.js && node --check lib/shorts.js && node --check lib/metadata.js && node --check lib/settings.js && node --check lib/errors.js && node --check lib/media.js && node --check lib/ai.js && node --check lib/zip.js && node --check lib/clips.js && node --check lib/thumbnails.js && node --check lib/transcription.js && node --check lib/silence.js && node --check lib/subtitles.js && node --check lib/plans.js && node --check lib/backup.js && node --check lib/history.js && node --check lib/analysis-cache.js",
     "test": "node --test"
   },
   "engines": {
