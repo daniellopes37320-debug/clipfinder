@@ -14,6 +14,7 @@ test('la progression indique les clips terminés puis l’export completed', asy
   let notifyProgress;
   const progressed = new Promise((resolve) => { notifyProgress = resolve; });
   let releaseExport;
+  let receivedOptions = null;
   const releasePromise = new Promise((resolve) => { releaseExport = resolve; });
   const { api, close } = await makeTestServer({
     uploadDir,
@@ -21,7 +22,8 @@ test('la progression indique les clips terminés puis l’export completed', asy
     shortsDir,
     settingsPath: path.join(tempDir, 'settings.json'),
     analyze: async () => ({ plan: { duration: 120, clips }, mode: 'local', clips, notice: '' }),
-    exportVideo: async ({ onProgress }) => {
+    exportVideo: async ({ onProgress, ...options }) => {
+      receivedOptions = options;
       onProgress({ completed: 1, total: 2, current: 1, name: 'short-1.mp4' });
       notifyProgress();
       await releasePromise;
@@ -41,7 +43,7 @@ test('la progression indique les clips terminés puis l’export completed', asy
     exportPromise = api('/api/export', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ planId, approve: true, requestId: 'progress-test' }),
+      body: JSON.stringify({ planId, approve: true, format: '16:9', burnSubtitles: true, fontName: 'Arial', fontSize: 30, requestId: 'progress-test' }),
     });
     await progressed;
     const running = await (await api('/api/export/status?requestId=progress-test')).json();
@@ -51,6 +53,9 @@ test('la progression indique les clips terminés puis l’export completed', asy
     releaseExport();
     const response = await exportPromise;
     assert.equal(response.status, 200);
+    assert.equal(receivedOptions.format, '16:9');
+    assert.equal(receivedOptions.burnSubtitles, true);
+    assert.equal(receivedOptions.fontSize, 30);
     const completed = await (await api('/api/export/status?requestId=progress-test')).json();
     assert.equal(completed.progress.status, 'completed');
     assert.equal(completed.progress.completed, 2);

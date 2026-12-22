@@ -54,7 +54,7 @@
     .advanced-options summary { padding: 12px 14px; cursor: pointer; color: var(--text); font-weight: 600; }
     .advanced-options summary span { margin-left: 6px; color: var(--muted); font-weight: 400; }
     .advanced-content { padding: 0 14px 14px; display: grid; gap: 12px; }
-    input[type="url"], input[type="number"], input[type="password"], input[type="text"], input[type="search"], select {
+    input[type="url"], input[type="number"], input[type="password"], input[type="text"], input[type="search"], select, textarea {
       width: 100%;
       padding: 12px 14px;
       border: 1px solid #334155;
@@ -63,7 +63,7 @@
       color: var(--text);
       font: inherit;
     }
-    input:focus, select:focus, button:focus-visible, a:focus-visible, summary:focus-visible {
+    input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible, summary:focus-visible {
       outline: 2px solid var(--accent-2);
       outline-offset: 3px;
     }
@@ -242,6 +242,7 @@
       </label>
       <label class="field field-wide clip-select-label"><input id="local-transcription" class="check-input" type="checkbox"> Utiliser Whisper en local pour transcrire une vidéo sans lien YouTube</label>
       <label class="field field-wide clip-select-label"><input id="detect-silences" class="check-input" type="checkbox"> Détecter les silences avec FFmpeg pour affiner les coupes</label>
+      <label class="field field-wide clip-select-label"><input id="detect-scenes" class="check-input" type="checkbox"> Détecter les changements de scène avec FFmpeg</label>
       <label class="field field-wide">Fichier de sous-titres SRT/VTT <span class="file-name">(facultatif, 100000 caractères maximum)</span>
         <input id="subtitle-file" type="file" accept=".srt,.vtt,text/plain">
         <span id="subtitle-name" class="file-name">Aucun fichier de sous-titres sélectionné</span>
@@ -249,9 +250,9 @@
       <div class="field field-wide">
         <span>Vidéo source</span>
         <div id="file-drop" class="file-drop">
-          <input id="video-file" type="file" accept="video/*" hidden>
-          <button id="choose-video" class="file-button" type="button">Choisir une vidéo</button>
-          <span class="file-name">ou glisse-dépose une vidéo ici</span>
+          <input id="video-file" type="file" accept="video/*" multiple hidden>
+          <button id="choose-video" class="file-button" type="button">Choisir des vidéos</button>
+          <span class="file-name">ou glisse-dépose plusieurs vidéos ici</span>
           <span id="file-name" class="file-name">Aucun fichier sélectionné</span>
         </div>
       </div>
@@ -288,8 +289,23 @@
     </section>
     <section id="metadata-area" hidden>
       <h2>Titre + description + hashtags</h2>
+      <label class="field">Clip
+        <select id="metadata-clip" aria-label="Clip à modifier"></select>
+      </label>
+      <label class="field">Titre
+        <input id="metadata-title" type="text" maxlength="100">
+      </label>
+      <label class="field">Description
+        <textarea id="metadata-description" rows="4" maxlength="1000"></textarea>
+      </label>
+      <label class="field">Hashtags
+        <input id="metadata-hashtags" type="text" placeholder="#Shorts #Astuce">
+      </label>
       <pre id="metadata-output"></pre>
-      <button id="copy-metadata" class="secondary" type="button">Copier le texte</button>
+      <div class="settings-actions">
+        <button id="save-metadata" class="primary" type="button">Enregistrer dans le plan</button>
+        <button id="copy-metadata" class="secondary" type="button">Copier le texte</button>
+      </div>
     </section>
     <label id="approve-label" hidden><input id="approve" type="checkbox"> J’ai vérifié les moments proposés</label>
     <div id="export-area" hidden>
@@ -300,15 +316,37 @@
       </div>
       <label class="field">Qualité d’export
         <select id="quality">
-          <option value="720">Rapide — 720 × 1280</option>
-          <option value="1080">Haute — 1080 × 1920</option>
+          <option value="720">Rapide — 720p</option>
+          <option value="1080">Haute — 1080p</option>
         </select>
       </label>
+      <label class="field">Format de sortie
+        <select id="export-format">
+          <option value="9:16">Vertical 9:16</option>
+          <option value="1:1">Carré 1:1</option>
+          <option value="16:9">Paysage 16:9</option>
+        </select>
+      </label>
+      <details class="advanced-options">
+        <summary>Sous-titres incrustés <span>Optionnel, nécessite libass</span></summary>
+        <div class="advanced-content">
+          <label class="field clip-select-label"><input id="burn-subtitles" class="check-input" type="checkbox"> Intégrer les sous-titres dans la vidéo exportée</label>
+          <div class="form-grid">
+            <label class="field">Police
+              <input id="subtitle-font" type="text" value="Arial" maxlength="80" autocomplete="off">
+            </label>
+            <label class="field">Taille
+              <input id="subtitle-size" type="number" min="12" max="96" value="24">
+            </label>
+          </div>
+          <span class="file-name">Les cues du clip sont utilisés ; à défaut, le texte est réparti sur sa durée.</span>
+        </div>
+      </details>
       <div class="settings-actions">
         <button id="export-srt" class="secondary" type="button">Exporter les sous-titres SRT</button>
         <button id="export-vtt" class="secondary" type="button">Exporter les sous-titres VTT</button>
       </div>
-      <button id="export" class="secondary" type="button" disabled>Exporter en 9:16</button>
+      <button id="export" class="secondary" type="button" disabled>Exporter au format choisi</button>
     </div>
     <div id="outputs"></div>
 
@@ -326,7 +364,7 @@
           <button id="download-shorts" class="file-button" type="button" hidden>Télécharger tout (.zip)</button>
         </div>
         <div class="shorts-header">
-          <p class="file-name">Tes exports verticaux 9:16.</p>
+          <p class="file-name">Tes exports dans les formats choisis.</p>
           <button id="refresh" class="secondary" type="button">Actualiser</button>
         </div>
         <p id="shorts-empty" class="file-name">Aucun Short généré pour le moment.</p>
@@ -375,6 +413,10 @@
     const exportButton = document.getElementById('export');
     const selectAllClipsButton = document.getElementById('select-all-clips');
     const quality = document.getElementById('quality');
+    const exportFormatSelect = document.getElementById('export-format');
+    const burnSubtitlesInput = document.getElementById('burn-subtitles');
+    const subtitleFontInput = document.getElementById('subtitle-font');
+    const subtitleSizeInput = document.getElementById('subtitle-size');
     const outputs = document.getElementById('outputs');
     const fileInput = document.getElementById('video-file');
     const chooseVideoButton = document.getElementById('choose-video');
@@ -395,6 +437,11 @@
     const refreshUploadsButton = document.getElementById('refresh-uploads');
     const metadataArea = document.getElementById('metadata-area');
     const metadataOutput = document.getElementById('metadata-output');
+    const metadataClipSelect = document.getElementById('metadata-clip');
+    const metadataTitleInput = document.getElementById('metadata-title');
+    const metadataDescriptionInput = document.getElementById('metadata-description');
+    const metadataHashtagsInput = document.getElementById('metadata-hashtags');
+    const saveMetadataButton = document.getElementById('save-metadata');
     const copyMetadataButton = document.getElementById('copy-metadata');
     const clipPreviewArea = document.getElementById('clip-preview-area');
     const clipPreview = document.getElementById('clip-preview');
@@ -419,6 +466,7 @@
     const testAiButton = document.getElementById('test-ai');
     const clipsHelp = document.getElementById('clips-help');
     const detectSilencesInput = document.getElementById('detect-silences');
+    const detectScenesInput = document.getElementById('detect-scenes');
     const subtitleFileInput = document.getElementById('subtitle-file');
     const subtitleName = document.getElementById('subtitle-name');
     const savePlanButton = document.getElementById('save-plan');
@@ -531,7 +579,7 @@
       exportVttButton.disabled = Boolean(activeOperation) || !planId || count === 0;
       exportButton.disabled = Boolean(activeOperation) || !planId || !approve.checked || count === 0;
       exportButton.textContent = count
-        ? `Exporter ${count} clip${count > 1 ? 's' : ''} en 9:16`
+        ? `Exporter ${count} clip${count > 1 ? 's' : ''} en ${exportFormatSelect.value}`
         : 'Sélectionne au moins un clip';
     }
 
@@ -578,6 +626,10 @@
       outputs.replaceChildren();
       metadataArea.hidden = true;
       metadataOutput.textContent = '';
+      metadataClipSelect.replaceChildren();
+      metadataTitleInput.value = '';
+      metadataDescriptionInput.value = '';
+      metadataHashtagsInput.value = '';
       clipPreview.pause();
       clipPreview.onloadedmetadata = null;
       clipPreview.ontimeupdate = null;
@@ -1035,6 +1087,71 @@
       }
     }
 
+    function updateMetadataPreview() {
+      metadataOutput.textContent = `Titre : ${metadataTitleInput.value}\n\nDescription : ${metadataDescriptionInput.value}\n\nHashtags : ${metadataHashtagsInput.value}`;
+    }
+
+    function refreshMetadataClipOptions() {
+      const previous = Number(metadataClipSelect.value);
+      metadataClipSelect.replaceChildren();
+      currentClips.forEach((clip, index) => {
+        const option = document.createElement('option');
+        option.value = String(index);
+        option.textContent = `Clip ${index + 1} — ${clip.title}`;
+        metadataClipSelect.append(option);
+      });
+      if (currentClips.length) metadataClipSelect.value = String(previous >= 0 && previous < currentClips.length ? previous : 0);
+    }
+
+    function populateMetadataEditor(clip, index) {
+      if (!clip) return;
+      const metadata = clip.metadata || {};
+      metadataClipSelect.value = String(index);
+      metadataTitleInput.value = metadata.title || clip.title || '';
+      metadataDescriptionInput.value = metadata.description || '';
+      metadataHashtagsInput.value = Array.isArray(metadata.hashtags) ? metadata.hashtags.join(' ') : metadata.hashtags || '';
+      metadataArea.hidden = false;
+      updateMetadataPreview();
+    }
+
+    function openMetadataEditor(clip) {
+      const index = currentClips.indexOf(clip);
+      if (index < 0) return;
+      refreshMetadataClipOptions();
+      populateMetadataEditor(clip, index);
+    }
+
+    async function saveMetadataEditor() {
+      const index = Number(metadataClipSelect.value);
+      const clip = currentClips[index];
+      if (!clip || !planId) return;
+      saveMetadataButton.disabled = true;
+      clip.metadata = {
+        title: metadataTitleInput.value.trim(),
+        description: metadataDescriptionInput.value.trim(),
+        hashtags: metadataHashtagsInput.value.split(/\s+/).filter(Boolean),
+      };
+      planDirty = true;
+      updateMetadataPreview();
+      updateExportState();
+      try {
+        await saveCurrentPlan();
+        showStatus('Métadonnées enregistrées dans le plan.');
+      } catch (error) {
+        showStatus(error.message, true);
+      } finally {
+        saveMetadataButton.disabled = false;
+        updateExportState();
+      }
+    }
+
+    metadataClipSelect.addEventListener('change', () => {
+      const clip = currentClips[Number(metadataClipSelect.value)];
+      if (clip) populateMetadataEditor(clip, Number(metadataClipSelect.value));
+    });
+    [metadataTitleInput, metadataDescriptionInput, metadataHashtagsInput].forEach((input) => input.addEventListener('input', updateMetadataPreview));
+    saveMetadataButton.addEventListener('click', saveMetadataEditor);
+
     async function generateClipMetadata(clip, button) {
       const generation = ++metadataGeneration;
       const retryAction = () => generateClipMetadata(clip, button);
@@ -1050,6 +1167,15 @@
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Génération impossible.');
         if (generation !== metadataGeneration) return;
+        const clipIndex = currentClips.indexOf(clip);
+        const metadataHashtags = Array.isArray(data.hashtags) ? data.hashtags : String(data.hashtags || '').split(/\s+/).filter(Boolean);
+        if (clipIndex >= 0) {
+          clip.metadata = { title: data.title, description: data.description, hashtags: metadataHashtags };
+          planDirty = true;
+          refreshMetadataClipOptions();
+          populateMetadataEditor(clip, clipIndex);
+          updateExportState();
+        }
         const hashtags = Array.isArray(data.hashtags) ? data.hashtags.join(' ') : data.hashtags;
         metadataOutput.textContent = `Titre : ${data.title}\n\nDescription : ${data.description}\n\nHashtags : ${hashtags || ''}`;
         metadataArea.hidden = false;
@@ -1105,6 +1231,21 @@
         if (!response.ok) throw new Error(data.error || 'Génération groupée impossible.');
         if (generation !== metadataGeneration) return;
         if (!Array.isArray(data.results)) throw new Error('Réponse de métadonnées groupées invalide.');
+        data.results.forEach((result) => {
+          const clip = selectedClips[result.index];
+          if (!clip) return;
+          clip.metadata = {
+            title: result.title,
+            description: result.description,
+            hashtags: Array.isArray(result.hashtags) ? result.hashtags : String(result.hashtags || '').split(/\s+/).filter(Boolean),
+          };
+        });
+        if (selectedClips.length) {
+          planDirty = true;
+          refreshMetadataClipOptions();
+          populateMetadataEditor(selectedClips[0], indexes[0]);
+          updateExportState();
+        }
         metadataOutput.textContent = data.results.map((result) => {
           const clip = selectedClips[result.index];
           const originalIndex = indexes[result.index];
@@ -1223,11 +1364,17 @@
         deleteButton.dataset.index = String(index);
         deleteButton.textContent = 'Supprimer';
         deleteButton.setAttribute('aria-label', `Supprimer le clip ${index + 1}`);
-        actions.append(selectLabel, previewButton, metadataButton, upButton, downButton, deleteButton);
+        const editMetadataButton = document.createElement('button');
+        editMetadataButton.type = 'button';
+        editMetadataButton.className = 'secondary';
+        editMetadataButton.textContent = 'Modifier les métadonnées';
+        editMetadataButton.addEventListener('click', () => openMetadataEditor(clip));
+        actions.append(selectLabel, previewButton, metadataButton, editMetadataButton, upButton, downButton, deleteButton);
         content.append(label, timeFields, actions);
         item.append(thumbnail, content);
         clipsBox.append(item);
       });
+      refreshMetadataClipOptions();
       updateExportState();
     }
 
@@ -1252,11 +1399,16 @@
 
     const fileDrop = document.getElementById('file-drop');
 
-    async function handleVideoFile(file) {
-      if (!file) return;
+    async function handleVideoFiles(fileList) {
+      const files = Array.from(fileList || []).filter(Boolean);
+      if (!files.length) return;
       fileInput.value = '';
       if (activeOperation?.type === 'upload') {
-        showStatus('Attends la fin de l’import ou annule-le avant de choisir une autre vidéo.', true);
+        showStatus('Attends la fin de l’import ou annule-le avant de choisir d’autres vidéos.', true);
+        return;
+      }
+      if (files.length > 20) {
+        showStatus('Sélectionne 20 vidéos maximum à la fois.', true);
         return;
       }
       if (activeOperation) cancelOperation(activeOperation);
@@ -1267,27 +1419,53 @@
       selectedVideoUrl = null;
       urlInput.value = '';
       invalidatePlan(true);
-      fileName.textContent = `${file.name} (${formatSize(file.size)})`;
-      showStatus('Envoi de la vidéo…');
+      showStatus('Envoi des vidéos…');
       const operation = beginOperation('upload');
+      const uploaded = [];
+      operationProgress.max = files.length;
+      operationProgress.value = 0;
       try {
-        const response = await apiFetch(`/api/upload?name=${encodeURIComponent(file.name)}&requestId=${encodeURIComponent(operation.requestId)}`, {
-          method: 'POST',
-          body: file,
-          signal: operation.controller.signal,
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Envoi impossible.');
-        if (activeOperation !== operation || generation !== planGeneration) return;
-        selectedUploadId = data.uploadId;
-        selectedVideoUrl = `/media/uploads/${data.uploadId}`;
-        showStatus(`Vidéo prête : ${data.name}`);
-        loadUploads().catch((error) => showStatus(error.message, true));
+        for (let index = 0; index < files.length; index += 1) {
+          if (operation.controller.signal.aborted) {
+            const error = new Error('Import annulé.');
+            error.name = 'AbortError';
+            throw error;
+          }
+          const file = files[index];
+          fileName.textContent = `Import ${index + 1}/${files.length} : ${file.name}`;
+          operationLabel.textContent = `Import ${index + 1}/${files.length} : ${file.name}`;
+          operationProgress.value = index;
+          const response = await apiFetch(`/api/upload?name=${encodeURIComponent(file.name)}&requestId=${encodeURIComponent(operation.requestId)}`, {
+            method: 'POST',
+            body: file,
+            signal: operation.controller.signal,
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'Envoi impossible.');
+          if (activeOperation !== operation || generation !== planGeneration) return;
+          uploaded.push(data);
+          operationProgress.value = index + 1;
+        }
+        if (!uploaded.length) return;
+        const selected = uploaded[0];
+        selectedUploadId = selected.uploadId;
+        selectedVideoUrl = `/media/uploads/${selected.uploadId}`;
+        fileName.textContent = uploaded.length === 1
+          ? `${selected.name} (${formatSize(selected.size)})`
+          : `${uploaded.length} vidéos importées — sélection : ${selected.name}`;
+        showStatus(`${uploaded.length} vidéo(s) importée(s). Sélection : ${selected.name}`);
+        await loadUploads().catch((error) => showStatus(error.message, true));
       } catch (error) {
-        if (error.name !== 'AbortError') showStatus(error.message, true);
+        if (error.name !== 'AbortError') {
+          showStatus(uploaded.length ? `${uploaded.length} vidéo(s) importée(s), puis : ${error.message}` : error.message, true);
+        }
       } finally {
         endOperation(operation);
       }
+    }
+
+    async function handleVideoFile(file) {
+      return handleVideoFiles([file]);
     }
 
     function clearSubtitleSelection() {
@@ -1321,8 +1499,7 @@
 
     chooseVideoButton.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', () => {
-      const file = fileInput.files[0];
-      if (file) handleVideoFile(file).catch((error) => showStatus(error.message, true));
+      if (fileInput.files.length) handleVideoFiles(fileInput.files).catch((error) => showStatus(error.message, true));
     });
     ['dragenter', 'dragover'].forEach((type) => {
       fileDrop.addEventListener(type, (event) => {
@@ -1336,8 +1513,8 @@
     });
     fileDrop.addEventListener('drop', (event) => {
       event.preventDefault();
-      const file = event.dataTransfer?.files?.[0];
-      if (file) handleVideoFile(file).catch((error) => showStatus(error.message, true));
+      const files = event.dataTransfer?.files;
+      if (files?.length) handleVideoFiles(files).catch((error) => showStatus(error.message, true));
     });
 
     form.addEventListener('submit', async (event) => {
@@ -1361,6 +1538,7 @@
             count: 3,
             localTranscription: localTranscriptionInput.checked,
             detectSilences: detectSilencesInput.checked,
+            detectScenes: detectScenesInput.checked,
             subtitle: selectedSubtitle?.content || '',
             subtitleName: selectedSubtitle?.name || '',
           }),
@@ -1467,6 +1645,7 @@
     approve.addEventListener('change', () => {
       updateExportState();
     });
+    exportFormatSelect.addEventListener('change', updateExportState);
     urlInput.addEventListener('input', () => {
       if (activeOperation?.type === 'upload') {
         showStatus('Attends la fin de l’import avant de modifier le lien YouTube.', true);
@@ -1560,7 +1739,18 @@
         const response = await apiFetch('/api/export', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ planId, approve: true, quality: quality.value, clipIndexes, clips: currentClips, requestId: operation.requestId }),
+          body: JSON.stringify({
+            planId,
+            approve: true,
+            quality: quality.value,
+            format: exportFormatSelect.value,
+            burnSubtitles: burnSubtitlesInput.checked,
+            fontName: subtitleFontInput.value,
+            fontSize: Number(subtitleSizeInput.value),
+            clipIndexes,
+            clips: currentClips,
+            requestId: operation.requestId,
+          }),
           signal: operation.controller.signal,
         });
         const data = await response.json();

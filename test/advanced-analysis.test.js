@@ -59,3 +59,24 @@ test('la détection des silences affine les clips et reste optionnelle', async (
     assert.match(result.notice, /silences FFmpeg/);
   });
 });
+
+test('la détection des scènes affine les coupes quand elle est activée', async () => {
+  await withCleanAi(async () => {
+    let called = false;
+    const result = await analyzeVideo({
+      url: '',
+      video: '/tmp/local.mp4',
+      target: 40,
+      count: 1,
+      probe: async () => ({ duration: 120, width: 1920, height: 1080 }),
+      detectScenes: true,
+      sceneDetector: async () => {
+        called = true;
+        return [{ start: 20 }];
+      },
+    });
+    assert.equal(called, true);
+    assert.equal(result.clips.length, 2);
+    assert.match(result.notice, /changements de scène/);
+  });
+});

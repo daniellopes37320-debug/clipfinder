@@ -57,4 +57,12 @@ test('interface accessible et operations asynchrones protégées', () => {
   assert.match(html, /\/api\/plans/);
   assert.match(html, /\/api\/subtitles\/export/);
   assert.match(html, /pollExportProgress/);
+  assert.match(html, /multiple/);
+  assert.match(html, /handleVideoFiles/);
+  assert.match(html, /id="detect-scenes"/);
+  assert.match(html, /id="metadata-title"/);
+  assert.match(html, /id="save-metadata"/);
+  assert.match(html, /id="export-format"/);
+  assert.match(html, /id="burn-subtitles"/);
+  assert.match(html, /id="subtitle-font"/);
 });
