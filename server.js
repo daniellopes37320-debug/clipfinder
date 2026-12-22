@@ -8,10 +8,12 @@ import { exportClips } from './lib/export.js';
 import { saveUpload, listUploads, deleteUpload, resolveUpload } from './lib/upload.js';
 import { listShorts, serveShort, deleteShort, createShortsZip, resolveShort } from './lib/shorts.js';
 import { generateVideoMetadata, generateVideoMetadataBatch } from './lib/metadata.js';
-import { loadSettings, updateMistralApiKey, updateGeminiApiKey, setAiProvider, setAiModel } from './lib/settings.js';
+import { loadSettings, updateMistralApiKey, updateGeminiApiKey, setAiProvider, setAiModel, getWhisperSettings, setWhisperSettings } from './lib/settings.js';
 import { getAiProvider, getAiModel, hasAiKey, testAiConnection } from './lib/ai.js';
 import { normalizePlanClips } from './lib/clips.js';
 import { createVideoThumbnail } from './lib/thumbnails.js';
+import { createPlan as createStoredPlan, getPlan as getStoredPlan, listPlans as listStoredPlans, planSummary, updatePlan as updateStoredPlan, deletePlan as deleteStoredPlan, deletePlansForUpload } from './lib/plans.js';
+import { createSubtitleFiles } from './lib/subtitles.js';
 import { serveMedia } from './lib/media.js';
 import { httpError, publicError } from './lib/errors.js';
 
@@ -93,7 +95,9 @@ export function createServer({
   updateGeminiSettings = updateGeminiApiKey,
   setProvider = setAiProvider,
   setModel = setAiModel,
+  setWhisper = setWhisperSettings,
   uploadDir = path.join(root, 'tmp', 'uploads'),
+  plansDir = path.join(path.dirname(uploadDir), 'plans'),
   shortsDir = path.join(root, 'shorts'),
   settingsPath = defaultSettingsPath,
   validateVideo,
@@ -102,24 +106,16 @@ export function createServer({
   maxTotalBytes = Number(process.env.MAX_TOTAL_UPLOAD_GB) > 0 ? Number(process.env.MAX_TOTAL_UPLOAD_GB) * 1024 ** 3 : 50 * 1024 ** 3,
 } = {}) {
   const csrfToken = randomBytes(32).toString('hex');
-  const plans = new Map();
   const exportRequests = new Map();
+  const exportProgress = new Map();
   const cancelledExports = new Set();
   const uploadRequests = new Map();
   const cancelledUploads = new Set();
   const thumbnailCache = new Map();
   let exportInProgress = false;
   let activeExportController = null;
+  let activeExportUploadId = null;
   let uploadInProgress = false;
-
-  function savePlan(plan, uploadId) {
-    const planId = randomBytes(16).toString('hex');
-    const safePlan = { ...plan, uploadId, createdAt: Date.now() };
-    delete safePlan.video;
-    plans.set(planId, safePlan);
-    if (plans.size > 20) plans.delete(plans.keys().next().value);
-    return planId;
-  }
 
   async function serveThumbnail(req, res, filePath, start) {
     const thumbnail = await createThumbnail(filePath, { start, cache: thumbnailCache });
@@ -186,6 +182,53 @@ export function createServer({
         sendJson(res, 200, { videos: await listUploads(uploadDir) });
         return;
       }
+      if (req.method === 'GET' && url.pathname === '/api/plans') {
+        const records = await listStoredPlans(plansDir);
+        sendJson(res, 200, { plans: records.map(planSummary) });
+        return;
+      }
+      if ((req.method === 'GET' || req.method === 'PUT' || req.method === 'DELETE') && url.pathname.startsWith('/api/plans/')) {
+        const id = decodeURIComponent(url.pathname.slice('/api/plans/'.length));
+        if (req.method === 'GET') {
+          const plan = await getStoredPlan(plansDir, id);
+          if (!plan) throw httpError(404, 'Plan introuvable.');
+          sendJson(res, 200, { plan });
+          return;
+        }
+        if (req.method === 'DELETE') {
+          await deleteStoredPlan(plansDir, id);
+          sendJson(res, 200, { ok: true });
+          return;
+        }
+        const body = await readJson(req);
+        if (body.plan || body.video || (body.clips === undefined && body.name === undefined)) {
+          throw httpError(400, 'Utilise clips ou name, sans chemin ni plan fourni par le navigateur.');
+        }
+        const plan = await updateStoredPlan(plansDir, id, { clips: body.clips, name: body.name });
+        sendJson(res, 200, { plan });
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/subtitles/export') {
+        const body = await readJson(req);
+        const format = body.format || 'srt';
+        if (!['srt', 'vtt'].includes(format)) throw httpError(400, 'Format de sous-titres invalide. Utilise SRT ou VTT.');
+        const plan = await getStoredPlan(plansDir, body.planId);
+        if (!plan) throw httpError(404, 'Plan introuvable.');
+        let exportPlan = plan;
+        if (body.clips !== undefined) exportPlan = { ...plan, clips: normalizePlanClips(body.clips, { duration: plan.duration }) };
+        if (body.clipIndexes !== undefined) {
+          if (!Array.isArray(exportPlan.clips) || !Array.isArray(body.clipIndexes) || !body.clipIndexes.length) {
+            throw httpError(400, 'Sélectionne au moins un clip.');
+          }
+          const indexes = body.clipIndexes;
+          if (indexes.some((index) => !Number.isInteger(index) || index < 0 || index >= exportPlan.clips.length) || new Set(indexes).size !== indexes.length) {
+            throw httpError(400, 'Sélection de clips invalide.');
+          }
+          exportPlan = { ...exportPlan, clips: indexes.map((index) => exportPlan.clips[index]) };
+        }
+        sendJson(res, 200, { files: createSubtitleFiles(exportPlan, format) });
+        return;
+      }
       if (req.method === 'GET' && url.pathname === '/api/settings') {
         sendJson(res, 200, {
           mistralConfigured: Boolean(process.env.MISTRAL_API_KEY),
@@ -196,7 +239,18 @@ export function createServer({
             mistral: getAiModel('mistral'),
             gemini: getAiModel('gemini'),
           },
+          whisper: getWhisperSettings(),
         });
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/settings/whisper') {
+        const body = await readJson(req);
+        const values = {};
+        for (const key of ['command', 'model', 'language', 'timeoutMs']) {
+          if (Object.hasOwn(body, key)) values[key] = body[key];
+        }
+        const result = await setWhisper(settingsPath, values);
+        sendJson(res, 200, result);
         return;
       }
       if (req.method === 'POST' && url.pathname === '/api/settings/test') {
@@ -276,11 +330,11 @@ export function createServer({
       }
       if (req.method === 'DELETE' && url.pathname.startsWith('/api/uploads/')) {
         const id = decodeURIComponent(url.pathname.slice('/api/uploads/'.length));
-        if (exportInProgress && [...plans.values()].some((plan) => plan.uploadId === id)) {
+        if (exportInProgress && activeExportUploadId === id) {
           throw httpError(409, 'Impossible de supprimer la source pendant un export.');
         }
         await deleteUpload(uploadDir, id);
-        for (const [planId, plan] of plans) if (plan.uploadId === id) plans.delete(planId);
+        await deletePlansForUpload(plansDir, id);
         sendJson(res, 200, { ok: true });
         return;
       }
@@ -354,6 +408,8 @@ export function createServer({
       if (req.method === 'POST' && url.pathname === '/api/analyze') {
         const body = await readJson(req);
         if (body.video || body.plan) throw httpError(400, 'Utilise uploadId, sans chemin ni plan fourni par le navigateur.');
+        if (body.subtitle !== undefined && typeof body.subtitle !== 'string') throw httpError(400, 'Contenu de sous-titres invalide.');
+        if (typeof body.subtitle === 'string' && body.subtitle.length > 100000) throw httpError(413, 'Fichier de sous-titres trop volumineux.');
         const upload = await resolveUpload(uploadDir, body.uploadId);
         const result = await analyze({
           url: body.url,
@@ -362,10 +418,14 @@ export function createServer({
           target: body.duration,
           count: body.count,
           localTranscription: body.localTranscription === true,
+          detectSilences: body.detectSilences === true,
+          subtitle: body.subtitle || '',
+          subtitleName: typeof body.subtitleName === 'string' ? body.subtitleName.slice(0, 200) : '',
         });
         if (!result.plan || !Array.isArray(result.plan.clips)) throw httpError(502, 'Réponse d’analyse invalide.');
         await resolveUpload(uploadDir, upload.id);
-        const planId = savePlan(result.plan, upload.id);
+        const savedPlan = await createStoredPlan(plansDir, { plan: result.plan, uploadId: upload.id, name: upload.name });
+        const planId = savedPlan.id;
         sendJson(res, 200, {
           planId,
           mode: result.mode,
@@ -407,6 +467,13 @@ export function createServer({
         sendJson(res, 200, result);
         return;
       }
+      if (req.method === 'GET' && url.pathname === '/api/export/status') {
+        const requestId = url.searchParams.get('requestId') || '';
+        const progress = exportProgress.get(requestId);
+        if (!progress) throw httpError(404, 'Progression d’export introuvable.');
+        sendJson(res, 200, { progress });
+        return;
+      }
       if (req.method === 'DELETE' && url.pathname === '/api/export') {
         const requestId = url.searchParams.get('requestId');
         if (!requestId) throw httpError(400, 'Identifiant d’export requis.');
@@ -414,6 +481,8 @@ export function createServer({
         cancelledExports.add(requestId);
         if (cancelledExports.size > 100) cancelledExports.delete(cancelledExports.values().next().value);
         if (controller) controller.abort();
+        const progress = exportProgress.get(requestId);
+        if (progress) exportProgress.set(requestId, { ...progress, status: 'cancelled' });
         sendJson(res, 200, { cancelled: true, pending: !controller });
         return;
       }
@@ -427,11 +496,8 @@ export function createServer({
           cancelledExports.delete(requestId);
           throw httpError(409, 'Export annulé.');
         }
-        const plan = plans.get(body.planId);
-        if (!plan || Date.now() - plan.createdAt > 30 * 60 * 1000) {
-          plans.delete(body.planId);
-          throw httpError(404, 'Plan introuvable ou expiré.');
-        }
+        const plan = await getStoredPlan(plansDir, body.planId);
+        if (!plan) throw httpError(404, 'Plan introuvable.');
         let exportPlan = plan;
         if (body.clips !== undefined) {
           exportPlan = { ...plan, clips: normalizePlanClips(body.clips, { duration: plan.duration }) };
@@ -449,9 +515,11 @@ export function createServer({
         const upload = await resolveUpload(uploadDir, plan.uploadId);
         if (exportInProgress) throw httpError(409, 'Un export est déjà en cours.');
         exportInProgress = true;
+        activeExportUploadId = plan.uploadId;
         const controller = new AbortController();
         activeExportController = controller;
         exportRequests.set(requestId, controller);
+        exportProgress.set(requestId, { requestId, status: 'running', completed: 0, total: exportPlan.clips.length, current: 0, name: null });
         try {
           if (cancelledExports.has(requestId)) {
             cancelledExports.delete(requestId);
@@ -464,6 +532,9 @@ export function createServer({
             outDir: shortsDir,
             quality: body.quality || '720',
             signal: controller.signal,
+            onProgress: (progress) => {
+              exportProgress.set(requestId, { ...progress, requestId, status: 'running' });
+            },
           });
           if (!Array.isArray(outputPaths)) throw httpError(502, 'Réponse d’export invalide.');
           const outputs = outputPaths.map((filePath) => {
@@ -474,12 +545,30 @@ export function createServer({
             }
             return { name, url: `/media/shorts/${name}` };
           });
+          exportProgress.set(requestId, {
+            ...(exportProgress.get(requestId) || {}),
+            requestId,
+            status: 'completed',
+            completed: outputs.length,
+            total: exportPlan.clips.length,
+          });
           sendJson(res, 200, { outputs });
+        } catch (error) {
+          exportProgress.set(requestId, {
+            ...(exportProgress.get(requestId) || { requestId }),
+            status: 'error',
+            partial: error.partialOutputs?.length || 0,
+          });
+          throw error;
         } finally {
           exportInProgress = false;
           exportRequests.delete(requestId);
           cancelledExports.delete(requestId);
-          if (activeExportController === controller) activeExportController = null;
+          if (activeExportController === controller) {
+            activeExportController = null;
+            activeExportUploadId = null;
+          }
+          if (exportProgress.size > 100) exportProgress.delete(exportProgress.keys().next().value);
         }
         return;
       }

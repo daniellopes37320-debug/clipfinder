@@ -46,4 +46,15 @@ test('interface accessible et operations asynchrones protégées', () => {
   assert.match(html, /clip-action/);
   assert.match(html, /document\.createElement\('img'\)/);
   assert.match(html, /clips: currentClips/);
+  assert.match(html, /id="whisper-settings"/);
+  assert.match(html, /id="save-whisper"/);
+  assert.match(html, /id="detect-silences"/);
+  assert.match(html, /id="subtitle-file"/);
+  assert.match(html, /id="plans-library"/);
+  assert.match(html, /id="save-plan"/);
+  assert.match(html, /id="export-srt"/);
+  assert.match(html, /id="export-vtt"/);
+  assert.match(html, /\/api\/plans/);
+  assert.match(html, /\/api\/subtitles\/export/);
+  assert.match(html, /pollExportProgress/);
 });

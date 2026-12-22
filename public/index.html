@@ -157,6 +157,10 @@
     .short-card { padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: rgba(30, 41, 59, 0.6); display: grid; gap: 8px; }
     .short-card video, .short-card img { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: #000; border-radius: 12px; }
     .short-card a, .short-card button { text-align: center; }
+    .plans-list { display: grid; gap: 10px; }
+    .plan-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: rgba(30, 41, 59, 0.6); }
+    .plan-card strong, .plan-card span { display: block; }
+    .plan-card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     @media (max-width: 640px) {
       body { padding: 16px 10px; }
       main { padding: 20px 16px; border-radius: 18px; }
@@ -204,6 +208,30 @@
       </div>
     </details>
 
+    <details class="guide" id="whisper-settings">
+      <summary>Transcription locale Whisper</summary>
+      <div class="settings-content">
+        <label class="field">Exécutable Whisper
+          <input id="whisper-command" type="text" autocomplete="off" placeholder="whisper">
+        </label>
+        <div class="form-grid">
+          <label class="field">Modèle local
+            <input id="whisper-model" type="text" autocomplete="off" placeholder="base">
+          </label>
+          <label class="field">Langue (facultatif)
+            <input id="whisper-language" type="text" autocomplete="off" placeholder="Détection automatique">
+          </label>
+          <label class="field">Délai en millisecondes
+            <input id="whisper-timeout" type="number" min="1000" max="600000" step="1000">
+          </label>
+        </div>
+        <div class="settings-actions">
+          <button id="save-whisper" class="secondary" type="button">Enregistrer les réglages Whisper</button>
+        </div>
+        <p id="whisper-status" class="file-name">Les réglages sont enregistrés sur ce PC.</p>
+      </div>
+    </details>
+
     <h2 class="section-title">Créer un Short</h2>
     <form id="analyze-form" class="form-grid">
       <label class="field">Lien YouTube <span class="file-name">(facultatif pour une vidéo locale)</span>
@@ -213,6 +241,11 @@
         <input id="duration" type="number" min="15" max="90" value="40">
       </label>
       <label class="field field-wide clip-select-label"><input id="local-transcription" class="check-input" type="checkbox"> Utiliser Whisper en local pour transcrire une vidéo sans lien YouTube</label>
+      <label class="field field-wide clip-select-label"><input id="detect-silences" class="check-input" type="checkbox"> Détecter les silences avec FFmpeg pour affiner les coupes</label>
+      <label class="field field-wide">Fichier de sous-titres SRT/VTT <span class="file-name">(facultatif, 100000 caractères maximum)</span>
+        <input id="subtitle-file" type="file" accept=".srt,.vtt,text/plain">
+        <span id="subtitle-name" class="file-name">Aucun fichier de sous-titres sélectionné</span>
+      </label>
       <div class="field field-wide">
         <span>Vidéo source</span>
         <div id="file-drop" class="file-drop">
@@ -244,6 +277,7 @@
     </div>
     <div id="operation-area" hidden>
       <progress id="operation-progress" aria-label="Opération en cours"></progress>
+      <span id="operation-label" class="file-name"></span>
       <button id="cancel-operation" class="secondary" type="button">Annuler</button>
     </div>
     <p id="clips-help" class="file-name" hidden>Modifie les temps, utilise les flèches pour réorganiser ou supprime un clip avant l’export.</p>
@@ -262,6 +296,7 @@
       <div class="settings-actions">
         <button id="select-all-clips" class="secondary" type="button">Tout sélectionner</button>
         <button id="batch-metadata" class="secondary" type="button">Générer les métadonnées groupées</button>
+        <button id="save-plan" class="secondary" type="button" disabled>Enregistrer les modifications</button>
       </div>
       <label class="field">Qualité d’export
         <select id="quality">
@@ -269,6 +304,10 @@
           <option value="1080">Haute — 1080 × 1920</option>
         </select>
       </label>
+      <div class="settings-actions">
+        <button id="export-srt" class="secondary" type="button">Exporter les sous-titres SRT</button>
+        <button id="export-vtt" class="secondary" type="button">Exporter les sous-titres VTT</button>
+      </div>
       <button id="export" class="secondary" type="button" disabled>Exporter en 9:16</button>
     </div>
     <div id="outputs"></div>
@@ -292,6 +331,17 @@
         </div>
         <p id="shorts-empty" class="file-name">Aucun Short généré pour le moment.</p>
         <div id="shorts-grid" class="shorts-grid"></div>
+      </div>
+    </details>
+    <details id="plans-library" class="library-section">
+      <summary><span class="summary-label">Mes plans de clips</span><span id="plans-count" class="category-count">0</span></summary>
+      <div class="library-content">
+        <div class="shorts-header">
+          <p class="file-name">Retrouve et reprends tes analyses enregistrées.</p>
+          <button id="refresh-plans" class="secondary" type="button">Actualiser</button>
+        </div>
+        <p id="plans-empty" class="file-name">Aucun plan enregistré pour le moment.</p>
+        <div id="plans-grid" class="plans-list"></div>
       </div>
     </details>
     <details id="uploads-library" class="library-section">
@@ -368,6 +418,24 @@
     const batchMetadataButton = document.getElementById('batch-metadata');
     const testAiButton = document.getElementById('test-ai');
     const clipsHelp = document.getElementById('clips-help');
+    const detectSilencesInput = document.getElementById('detect-silences');
+    const subtitleFileInput = document.getElementById('subtitle-file');
+    const subtitleName = document.getElementById('subtitle-name');
+    const savePlanButton = document.getElementById('save-plan');
+    const exportSrtButton = document.getElementById('export-srt');
+    const exportVttButton = document.getElementById('export-vtt');
+    const plansGrid = document.getElementById('plans-grid');
+    const plansEmpty = document.getElementById('plans-empty');
+    const plansCount = document.getElementById('plans-count');
+    const refreshPlansButton = document.getElementById('refresh-plans');
+    const operationProgress = document.getElementById('operation-progress');
+    const operationLabel = document.getElementById('operation-label');
+    const whisperCommandInput = document.getElementById('whisper-command');
+    const whisperModelInput = document.getElementById('whisper-model');
+    const whisperLanguageInput = document.getElementById('whisper-language');
+    const whisperTimeoutInput = document.getElementById('whisper-timeout');
+    const saveWhisperButton = document.getElementById('save-whisper');
+    const whisperStatus = document.getElementById('whisper-status');
 
     let planId = null;
     let selectedUploadId = null;
@@ -382,6 +450,8 @@
     let retryMetadataAction = null;
     let currentClips = [];
     let planDuration = 0;
+    let planDirty = false;
+    let selectedSubtitle = null;
 
     const AI_MODEL_OPTIONS = {
       mistral: ['mistral-small-latest', 'mistral-medium-latest', 'mistral-large-latest'],
@@ -456,6 +526,9 @@
       approve.disabled = exporting;
       clipsBox.querySelectorAll('.clip-select, .clip-time, .clip-action').forEach((input) => { input.disabled = exporting; });
       batchMetadataButton.disabled = Boolean(activeOperation) || currentClips.length === 0;
+      savePlanButton.disabled = Boolean(activeOperation) || !planId || !planDirty;
+      exportSrtButton.disabled = Boolean(activeOperation) || !planId || count === 0;
+      exportVttButton.disabled = Boolean(activeOperation) || !planId || count === 0;
       exportButton.disabled = Boolean(activeOperation) || !planId || !approve.checked || count === 0;
       exportButton.textContent = count
         ? `Exporter ${count} clip${count > 1 ? 's' : ''} en 9:16`
@@ -472,6 +545,11 @@
       operationArea.hidden = false;
       cancelOperationButton.hidden = !cancellable;
       analyzeButton.disabled = true;
+      operationLabel.textContent = type === 'export' ? 'Préparation de l’export…' : type === 'upload' ? 'Import de la vidéo…' : 'Analyse de la vidéo…';
+      if (type === 'export') {
+        operationProgress.max = Math.max(1, getSelectedClipIndexes().length);
+        operationProgress.value = 0;
+      } else operationProgress.removeAttribute('value');
       updateExportState();
       return operation;
     }
@@ -479,7 +557,10 @@
     function endOperation(operation) {
       if (activeOperation !== operation) return;
       activeOperation = null;
+      if (operation.pollTimer) clearTimeout(operation.pollTimer);
       operationArea.hidden = true;
+      operationLabel.textContent = '';
+      operationProgress.removeAttribute('value');
       analyzeButton.disabled = false;
       updateExportState();
     }
@@ -488,6 +569,8 @@
       metadataGeneration += 1;
       clearAiRetry();
       planId = null;
+      planDirty = false;
+      savePlanButton.disabled = true;
       approve.checked = false;
       approveLabel.hidden = true;
       exportArea.hidden = true;
@@ -583,6 +666,12 @@
       mistralKeyStatus.textContent = configured
         ? `Clé ${aiProviderName(provider)} configurée sur ce PC. Elle reste masquée.`
         : `Aucune clé ${aiProviderName(provider)} configurée : la génération locale est utilisée.`;
+      const whisper = data.whisper || {};
+      whisperCommandInput.value = whisper.command || 'whisper';
+      whisperModelInput.value = whisper.model || 'base';
+      whisperLanguageInput.value = whisper.language || '';
+      whisperTimeoutInput.value = String(whisper.timeoutMs || 600000);
+      whisperStatus.textContent = 'Réglages Whisper chargés depuis ce PC.';
     }
 
     aiProviderSelect.addEventListener('change', async () => {
@@ -679,6 +768,31 @@
       }
     });
 
+    saveWhisperButton.addEventListener('click', async () => {
+      saveWhisperButton.disabled = true;
+      try {
+        const response = await apiFetch('/api/settings/whisper', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            command: whisperCommandInput.value,
+            model: whisperModelInput.value,
+            language: whisperLanguageInput.value,
+            timeoutMs: Number(whisperTimeoutInput.value),
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Enregistrement Whisper impossible.');
+        whisperStatus.textContent = 'Réglages Whisper enregistrés sur ce PC.';
+        showStatus(`Réglages Whisper enregistrés : ${data.whisper.model}.`);
+      } catch (error) {
+        whisperStatus.textContent = error.message;
+        showStatus(error.message, true);
+      } finally {
+        saveWhisperButton.disabled = false;
+      }
+    });
+
     testAiButton.addEventListener('click', async () => {
       const provider = selectedAiProvider();
       const model = aiModelSelect.value.trim();
@@ -749,12 +863,102 @@
       applyLibraryView(uploadsGrid, uploadsSearch, uploadsSort, uploadsEmpty, 'Aucune vidéo importée pour le moment.');
     }
 
+    async function loadPlans() {
+      const response = await apiFetch('/api/plans');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Impossible de charger les plans.');
+      plansCount.textContent = String(data.plans.length);
+      plansGrid.replaceChildren();
+      plansEmpty.hidden = data.plans.length > 0;
+      data.plans.forEach((plan) => {
+        const card = document.createElement('article');
+        card.className = 'plan-card';
+        const info = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = plan.name;
+        const meta = document.createElement('span');
+        meta.className = 'file-name';
+        meta.textContent = `${plan.clipCount} clip${plan.clipCount > 1 ? 's' : ''} · ${new Date(plan.updatedAt).toLocaleString()}`;
+        info.append(title, meta);
+        const actions = document.createElement('div');
+        actions.className = 'plan-card-actions';
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'secondary';
+        open.textContent = 'Ouvrir';
+        open.addEventListener('click', () => openPlan(plan.id).catch((error) => showStatus(error.message, true)));
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'danger';
+        remove.textContent = 'Supprimer';
+        remove.addEventListener('click', () => removePlan(plan.id, plan.name));
+        actions.append(open, remove);
+        card.append(info, actions);
+        plansGrid.append(card);
+      });
+    }
+
+    async function openPlan(id) {
+      if (activeOperation) cancelOperation(activeOperation);
+      const response = await apiFetch(`/api/plans/${encodeURIComponent(id)}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Impossible d’ouvrir le plan.');
+      const plan = data.plan;
+      planGeneration += 1;
+      invalidatePlan(true);
+      clearSubtitleSelection();
+      selectedUploadId = plan.uploadId;
+      selectedVideoUrl = `/media/uploads/${plan.uploadId}`;
+      urlInput.value = '';
+      fileInput.value = '';
+      fileName.textContent = plan.name || 'Vidéo importée';
+      planId = plan.id;
+      currentClips = plan.clips.map((clip) => ({ ...clip }));
+      planDuration = Number(plan.duration) || Math.max(0, ...currentClips.map((clip) => Number(clip.end) || 0));
+      planDirty = false;
+      renderClips();
+      approve.checked = false;
+      approveLabel.hidden = false;
+      exportArea.hidden = false;
+      showStatus(`Plan ouvert : ${plan.name}`);
+    }
+
+    async function saveCurrentPlan() {
+      if (!planId || !planDirty) return;
+      const response = await apiFetch(`/api/plans/${encodeURIComponent(planId)}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ clips: currentClips }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Enregistrement du plan impossible.');
+      planDirty = false;
+      updateExportState();
+      showStatus('Modifications du plan enregistrées.');
+      await loadPlans().catch(() => {});
+    }
+
+    async function removePlan(id, name) {
+      if (!window.confirm(`Supprimer le plan « ${name} » ?`)) return;
+      try {
+        const response = await apiFetch(`/api/plans/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Suppression impossible.');
+        if (planId === id) invalidatePlan(true);
+        showStatus(`Plan « ${name} » supprimé.`);
+        await loadPlans();
+      } catch (error) {
+        showStatus(error.message, true);
+      }
+    }
+
     function selectExistingUpload(video) {
       if (activeOperation?.type === 'upload') {
         showStatus('Attends la fin de l’import avant de changer de vidéo.', true);
         return;
       }
       if (activeOperation) cancelOperation(activeOperation);
+      clearSubtitleSelection();
       planGeneration += 1;
       selectedUploadId = video.id;
       selectedVideoUrl = video.url;
@@ -929,8 +1133,9 @@
       return `/api/thumbnails/upload/${encodeURIComponent(selectedUploadId)}?start=${encodeURIComponent(String(clip.start))}`;
     }
 
-    function markClipEdited() {
+    function markClipEdited(changed = true) {
       planGeneration += 1;
+      if (changed) planDirty = true;
       metadataGeneration += 1;
       clearAiRetry();
       outputs.replaceChildren();
@@ -1055,6 +1260,7 @@
         return;
       }
       if (activeOperation) cancelOperation(activeOperation);
+      clearSubtitleSelection();
       planGeneration += 1;
       const generation = planGeneration;
       selectedUploadId = null;
@@ -1083,6 +1289,35 @@
         endOperation(operation);
       }
     }
+
+    function clearSubtitleSelection() {
+      selectedSubtitle = null;
+      subtitleFileInput.value = '';
+      subtitleName.textContent = 'Aucun fichier de sous-titres sélectionné';
+    }
+
+    subtitleFileInput.addEventListener('change', async () => {
+      const file = subtitleFileInput.files[0];
+      if (!file) {
+        clearSubtitleSelection();
+        return;
+      }
+      if (file.size > 100000) {
+        clearSubtitleSelection();
+        showStatus('Le fichier de sous-titres est trop volumineux (100000 octets maximum).', true);
+        return;
+      }
+      try {
+        const content = await file.text();
+        if (content.length > 100000) throw new Error('Contenu de sous-titres trop volumineux.');
+        selectedSubtitle = { name: file.name, content };
+        subtitleName.textContent = file.name;
+        showStatus(`Sous-titres prêts : ${file.name}`);
+      } catch (error) {
+        clearSubtitleSelection();
+        showStatus(error.message || 'Impossible de lire les sous-titres.', true);
+      }
+    });
 
     chooseVideoButton.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', () => {
@@ -1125,6 +1360,9 @@
             duration: Number(durationInput.value),
             count: 3,
             localTranscription: localTranscriptionInput.checked,
+            detectSilences: detectSilencesInput.checked,
+            subtitle: selectedSubtitle?.content || '',
+            subtitleName: selectedSubtitle?.name || '',
           }),
           signal: operation.controller.signal,
         });
@@ -1132,6 +1370,7 @@
         if (!response.ok) throw new Error(data.error || 'Analyse impossible.');
         if (activeOperation !== operation || generation !== planGeneration) return;
         planId = data.planId;
+        planDirty = false;
         if (data.retryable) showAiRetry('analysis');
         else clearAiRetry();
         showStatus(`Analyse ${aiModeLabel(data.mode)} : ${data.clips.length} moments proposés. ${data.notice || ''}`);
@@ -1145,6 +1384,7 @@
         approveLabel.hidden = false;
         exportArea.hidden = false;
         updateExportState();
+        loadPlans().catch(() => {});
       } catch (error) {
         if (error.name !== 'AbortError') {
           showStatus(error.message, true);
@@ -1154,6 +1394,19 @@
         endOperation(operation);
       }
     });
+
+    savePlanButton.addEventListener('click', async () => {
+      if (!planId || !planDirty || activeOperation) return;
+      savePlanButton.disabled = true;
+      try {
+        await saveCurrentPlan();
+      } catch (error) {
+        showStatus(error.message, true);
+      } finally {
+        updateExportState();
+      }
+    });
+    refreshPlansButton.addEventListener('click', () => loadPlans().catch((error) => showStatus(error.message, true)));
 
     selectAllClipsButton.addEventListener('click', () => {
       if (activeOperation?.type === 'export') return;
@@ -1189,7 +1442,7 @@
       const field = event.target.dataset.field;
       const clip = currentClips[index];
       const value = event.target.value.trim() === '' ? Number.NaN : Number(event.target.value);
-      markClipEdited();
+      markClipEdited(false);
       if (!clip || !['start', 'end'].includes(field) || !Number.isFinite(value) || value < 0) {
         showStatus('Les temps des clips doivent être des nombres positifs.', true);
         renderClips();
@@ -1203,6 +1456,8 @@
         return;
       }
       clip[field] = value;
+      planDirty = true;
+      updateExportState();
       const item = clipsBox.children[index];
       const label = item?.querySelector('.clip-label');
       if (label) label.textContent = `${formatTime(clip.start)} → ${formatTime(clip.end)} | ${clip.title}`;
@@ -1231,11 +1486,75 @@
       invalidatePlan();
     });
 
+    async function exportSubtitles(format) {
+      const clipIndexes = getSelectedClipIndexes();
+      if (!planId || !clipIndexes.length) {
+        showStatus('Sélectionne au moins un clip et ouvre un plan avant d’exporter les sous-titres.', true);
+        return;
+      }
+      const buttons = [exportSrtButton, exportVttButton];
+      buttons.forEach((button) => { button.disabled = true; });
+      try {
+        const response = await apiFetch('/api/subtitles/export', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ planId, clipIndexes, clips: currentClips, format }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Export des sous-titres impossible.');
+        data.files.forEach((file) => {
+          const blob = new Blob([file.content], { type: format === 'vtt' ? 'text/vtt' : 'application/x-subrip' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = file.name;
+          document.body.append(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+        showStatus(`${data.files.length} fichier(s) ${format.toUpperCase()} téléchargé(s).`);
+      } catch (error) {
+        showStatus(error.message, true);
+      } finally {
+        updateExportState();
+      }
+    }
+
+    exportSrtButton.addEventListener('click', () => exportSubtitles('srt'));
+    exportVttButton.addEventListener('click', () => exportSubtitles('vtt'));
+
+    async function pollExportProgress(operation) {
+      if (activeOperation !== operation || operation.controller.signal.aborted) return;
+      try {
+        const response = await fetch(`/api/export/status?requestId=${encodeURIComponent(operation.requestId)}`);
+        const data = await response.json();
+        if (response.ok && activeOperation === operation && !operation.controller.signal.aborted) {
+          const progress = data.progress;
+          operationProgress.max = Math.max(1, Number(progress.total) || 1);
+          operationProgress.value = Number(progress.completed) || 0;
+          operationLabel.textContent = `Export : ${Number(progress.completed) || 0}/${Number(progress.total) || 0} clip(s)`;
+        }
+      } catch {}
+      if (activeOperation === operation && !operation.controller.signal.aborted) {
+        operation.pollTimer = setTimeout(() => pollExportProgress(operation), 500);
+      }
+    }
+
     exportButton.addEventListener('click', async () => {
       const clipIndexes = getSelectedClipIndexes();
       if (!planId || !approve.checked || !clipIndexes.length) return;
+      if (planDirty) {
+        try {
+          await saveCurrentPlan();
+        } catch (error) {
+          showStatus(error.message, true);
+          return;
+        }
+      }
       const generation = planGeneration;
       const operation = beginOperation('export');
+      pollExportProgress(operation);
       showStatus('Export en cours… cela peut prendre quelques minutes.');
       try {
         const response = await apiFetch('/api/export', {
@@ -1261,6 +1580,7 @@
       } catch (error) {
         if (error.name !== 'AbortError') showStatus(error.message, true);
       } finally {
+        if (operation.controller.signal.aborted) await loadShorts().catch(() => {});
         endOperation(operation);
       }
     });
@@ -1369,6 +1689,7 @@
 
     loadShorts().catch((error) => showStatus(error.message, true));
     loadUploads().catch((error) => showStatus(error.message, true));
+    loadPlans().catch((error) => showStatus(error.message, true));
     loadMistralSettings().catch((error) => showStatus(error.message, true));
   </script>
 </body>
