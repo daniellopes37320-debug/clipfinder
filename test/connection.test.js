@@ -9,7 +9,7 @@ import { resetAiRateLimit, testAiConnection } from '../lib/ai.js';
 
 const ENV_KEYS = ['AI_PROVIDER', 'MISTRAL_API_KEY', 'GEMINI_API_KEY'];
 
-test('le test IA essaye l’autre fournisseur et persiste la bascule', async () => {
+test('le test IA refuse les autres fournisseurs au lieu de basculer', async () => {
   const snapshot = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
   for (const key of ENV_KEYS) delete process.env[key];
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'clipfinder-connection-'));
@@ -36,12 +36,11 @@ test('le test IA essaye l’autre fournisseur et persiste la bascule', async () 
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ provider: 'mistral', model: 'mistral-test' }),
     });
-    assert.equal(response.status, 200);
+    assert.equal(response.status, 400);
     const data = await response.json();
-    assert.equal(data.provider, 'gemini');
-    assert.equal(data.fallback, true);
-    assert.equal(switchedProvider, 'gemini');
-    assert.deepEqual(calls, [{ provider: 'mistral', model: 'mistral-test' }, { provider: 'gemini', model: undefined }]);
+    assert.match(data.error, /uniquement Gemini/);
+    assert.equal(switchedProvider, null);
+    assert.deepEqual(calls, []);
     assert.equal(JSON.stringify(data).includes('fake'), false);
   } finally {
     await close();

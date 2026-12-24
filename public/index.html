@@ -3,276 +3,112 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ClipFinder local</title>
+  <title>ClipFinder — Gemini cloud</title>
   <style>
-    :root {
-      color-scheme: dark;
-      --bg: #020617;
-      --card: rgba(15, 23, 42, 0.92);
-      --text: #e5e7eb;
-      --muted: #94a3b8;
-      --accent: #6366f1;
-      --accent-2: #22d3ee;
-      --border: rgba(148, 163, 184, 0.2);
-    }
+    :root { color-scheme: dark; --bg: #020617; --card: #0f172a; --text: #e5e7eb; --muted: #94a3b8; --accent: #6366f1; --accent-2: #22d3ee; --border: #334155; }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-      color: var(--text);
-      background: radial-gradient(circle at top left, #1e293b, var(--bg) 65%);
-      display: flex;
-      justify-content: center;
-      align-items: flex-start;
-      padding: 32px 16px;
-    }
-    main {
-      width: min(960px, 100%);
-      padding: 28px;
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      background: var(--card);
-      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
-      backdrop-filter: blur(12px);
-    }
-    h1 {
-      margin: 0 0 8px;
-      font-size: 2rem;
-      background: linear-gradient(90deg, #a5b4fc, var(--accent-2));
-      -webkit-background-clip: text;
-      color: transparent;
-    }
-    h2 { font-size: 1.2rem; margin: 0; }
-    .subtitle { margin: 0 0 18px; color: var(--muted); }
-    .section-title { margin: 22px 0 12px; font-size: 1rem; color: var(--text); }
-    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .field { display: grid; gap: 8px; color: var(--muted); font-size: 0.9rem; }
+    body { margin: 0; min-height: 100vh; padding: 28px 14px; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: var(--text); background: var(--bg); display: flex; justify-content: center; }
+    main { width: min(900px, 100%); padding: 24px; border: 1px solid var(--border); border-radius: 20px; background: var(--card); }
+    h1 { margin: 0 0 6px; color: var(--accent-2); }
+    h2 { margin: 22px 0 12px; font-size: 1.15rem; }
+    .subtitle, .file-name { color: var(--muted); }
+    .subtitle { margin: 0 0 18px; }
+    .guide { margin-bottom: 18px; border: 1px solid var(--border); border-radius: 12px; }
+    .guide summary, .library-section summary { padding: 12px 14px; cursor: pointer; font-weight: 600; }
+    .settings-content, .library-content { padding: 0 14px 14px; display: grid; gap: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .field { display: grid; gap: 7px; color: var(--muted); font-size: .9rem; }
     .field-wide { grid-column: 1 / -1; }
-    #analyze { justify-self: start; min-width: 220px; }
-    .advanced-options { border: 1px solid var(--border); border-radius: 12px; background: rgba(30, 41, 59, 0.35); }
-    .advanced-options summary { padding: 12px 14px; cursor: pointer; color: var(--text); font-weight: 600; }
-    .advanced-options summary span { margin-left: 6px; color: var(--muted); font-weight: 400; }
-    .advanced-content { padding: 0 14px 14px; display: grid; gap: 12px; }
-    input[type="url"], input[type="number"], input[type="password"], input[type="text"], input[type="search"], select {
-      width: 100%;
-      padding: 12px 14px;
-      border: 1px solid #334155;
-      border-radius: 12px;
-      background: #0f172a;
-      color: var(--text);
-      font: inherit;
-    }
-    input:focus, select:focus, button:focus-visible, a:focus-visible, summary:focus-visible {
-      outline: 2px solid var(--accent-2);
-      outline-offset: 3px;
-    }
-    .file-drop {
-      display: grid;
-      gap: 10px;
-      padding: 20px;
-      border: 1.5px dashed #475569;
-      border-radius: 16px;
-      background: rgba(30, 41, 59, 0.5);
-      text-align: center;
-    }
-    .file-drop.dragging { border-color: var(--accent-2); background: rgba(34, 211, 238, 0.12); }
-    .file-button {
-      display: inline-block;
-      padding: 10px 18px;
-      border: 0;
-      border-radius: 999px;
-      background: linear-gradient(90deg, var(--accent), #0891b2);
-      color: white;
-      font-weight: 600;
-      text-decoration: none;
-      cursor: pointer;
-    }
-    .file-name { display: block; color: var(--muted); font-size: 0.85rem; word-break: break-word; }
-    button {
-      padding: 12px 18px;
-      border: 0;
-      border-radius: 12px;
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button.primary { background: linear-gradient(90deg, var(--accent), #0891b2); color: white; }
-    button.secondary { background: #334155; color: var(--text); }
-    button.danger { background: #b91c1c; color: white; }
-    button.danger:hover { background: #991b1b; }
-    button:disabled { opacity: 0.5; cursor: wait; }
-    .status-row { display: flex; align-items: flex-start; gap: 10px; margin-top: 20px; }
-    #status {
-      flex: 1;
-      padding: 12px 14px;
-      border-radius: 12px;
-      background: rgba(30, 41, 59, 0.6);
-      color: var(--muted);
-      white-space: pre-wrap;
-    }
-    #status.error { color: #fca5a5; }
-    #retry-ai { flex: 0 0 auto; }
-    @media (max-width: 640px) { .status-row { flex-wrap: wrap; } #retry-ai { width: 100%; } }
-    #operation-area { display: grid; gap: 10px; margin-top: 14px; }
+    input[type="url"], input[type="number"], input[type="password"], input[type="file"] { width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px; background: #020617; color: var(--text); font: inherit; }
+    input:focus, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+    button, .file-button { display: inline-block; padding: 10px 15px; border: 0; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+    button.primary, .file-button { color: white; background: linear-gradient(90deg, var(--accent), #0891b2); }
+    button.secondary { color: var(--text); background: #334155; }
+    button.danger { color: white; background: #b91c1c; }
+    button:disabled { opacity: .5; cursor: wait; }
+    .settings-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+    .file-drop { display: grid; gap: 9px; padding: 16px; border: 1px dashed var(--border); border-radius: 12px; text-align: center; }
+    .file-drop.dragging { border-color: var(--accent-2); }
+    #analyze { justify-self: start; }
+    .status-row { margin-top: 18px; }
+    #status { padding: 12px; border-radius: 10px; background: #1e293b; color: var(--muted); white-space: pre-wrap; }
+    #status.error, .error { color: #fca5a5; }
+    .success { color: #86efac; }
+    #retry-ai { margin-top: 9px; }
+    #operation-area { display: grid; gap: 8px; margin-top: 14px; }
     #operation-progress { width: 100%; accent-color: var(--accent); }
     #clips { list-style: none; padding: 0; display: grid; gap: 12px; }
-    #clips li { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: rgba(30, 41, 59, 0.6); display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; align-items: start; }
-    #clips li button { justify-self: start; }
-    .clip-thumbnail { width: 110px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: #000; }
-    .clip-content { display: grid; gap: 10px; min-width: 0; }
+    #clips li { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+    .clip-thumbnail { width: 100px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: #000; }
+    .clip-content { display: grid; gap: 9px; min-width: 0; }
     .clip-time-fields { display: flex; flex-wrap: wrap; gap: 8px; }
-    .clip-time-fields label { display: grid; gap: 4px; color: var(--muted); font-size: 0.78rem; }
-    .clip-time { width: 104px; padding: 7px 9px; }
-    .clip-label { color: var(--text); font-size: 0.9rem; }
-    .clip-select-label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.85rem; }
-    .clip-select, .check-input { accent-color: var(--accent); }
-    #approve-label { display: flex; gap: 8px; align-items: center; margin: 20px 0 12px; color: var(--muted); }
-    #approve { accent-color: var(--accent); }
-    #export-area { display: grid; gap: 14px; margin-top: 12px; }
-    #outputs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-    #clip-preview-area, #metadata-area { margin-top: 20px; padding: 16px; border: 1px solid var(--border); border-radius: 16px; background: rgba(30, 41, 59, 0.45); display: grid; gap: 12px; }
-    #clip-preview { width: min(420px, 100%); max-height: 70vh; aspect-ratio: 9 / 16; background: #000; border-radius: 12px; }
-    #metadata-output { margin: 0; color: var(--text); line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
-    .guide { margin-top: 14px; border: 1px solid var(--border); border-radius: 14px; background: rgba(30, 41, 59, 0.45); }
-    .guide summary { padding: 12px 14px; cursor: pointer; font-weight: 600; }
-    .settings-content { padding: 0 14px 14px; display: grid; gap: 10px; }
-    .settings-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-    .library-title { margin: 24px 0 10px; }
-    .library-section { border: 1px solid var(--border); border-radius: 14px; background: rgba(30, 41, 59, 0.45); overflow: hidden; }
-    .library-section + .library-section { margin-top: 10px; }
-    .library-section summary { display: flex; align-items: center; gap: 10px; padding: 14px 16px; cursor: pointer; font-weight: 600; list-style: none; }
-    .library-section summary::-webkit-details-marker { display: none; }
-    .library-section summary::before { content: '▸'; color: var(--accent-2); }
-    .library-section[open] summary::before { content: '▾'; }
-    .summary-label { flex: 1; }
-    .category-count { min-width: 28px; padding: 2px 8px; border-radius: 999px; background: #334155; color: var(--text); font-size: 0.8rem; text-align: center; }
-    .library-content { padding: 0 16px 16px; }
-    .library-tools { display: grid; grid-template-columns: minmax(160px, 1fr) auto auto; gap: 10px; align-items: center; margin-bottom: 12px; }
-    .library-tools-two { grid-template-columns: minmax(160px, 1fr) auto; }
-    .library-tools .file-button { text-align: center; white-space: nowrap; }
-    .shorts-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .shorts-header p { margin: 0; }
-    .shorts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; margin-top: 14px; }
-    .short-card { padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: rgba(30, 41, 59, 0.6); display: grid; gap: 8px; }
-    .short-card video, .short-card img { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: #000; border-radius: 12px; }
-    .short-card a, .short-card button { text-align: center; }
-    .plans-list { display: grid; gap: 10px; }
-    .plan-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: rgba(30, 41, 59, 0.6); }
-    .plan-card strong, .plan-card span { display: block; }
-    .plan-card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    @media (max-width: 640px) {
-      body { padding: 16px 10px; }
-      main { padding: 20px 16px; border-radius: 18px; }
-      .form-grid { grid-template-columns: 1fr; }
-      .field-wide { grid-column: auto; }
-      #analyze { width: 100%; }
-      .library-tools { grid-template-columns: 1fr; }
-      #clips li { grid-template-columns: 80px minmax(0, 1fr); }
-      .clip-thumbnail { width: 80px; }
-      .shorts-header { align-items: flex-start; }
-    }
+    .clip-time-fields label { display: grid; gap: 4px; color: var(--muted); font-size: .78rem; }
+    .clip-time { width: 100px; padding: 7px; }
+    .clip-select-label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .85rem; }
+    #approve-label { display: flex; gap: 8px; margin: 18px 0 12px; color: var(--muted); }
+    #export-area { display: grid; gap: 12px; }
+    #clip-preview-area video { width: min(320px, 100%); }
+    #outputs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .library-section { margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; }
+    .library-section summary { display: flex; justify-content: space-between; }
+    .category-count { color: var(--accent-2); }
+    .shorts-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .shorts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .short-card, .plan-card { display: grid; gap: 7px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
+    .library-thumbnail { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: #000; }
+    .plan-card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    .plan-card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     [hidden] { display: none !important; }
+    @media (max-width: 600px) { main { padding: 16px; } .form-grid { grid-template-columns: 1fr; } #clips li { grid-template-columns: 70px minmax(0, 1fr); } .clip-thumbnail { width: 70px; } .plan-card { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <main>
     <h1>ClipFinder</h1>
-    <p class="subtitle">Transforme une vidéo YouTube autorisée en Shorts verticaux 9:16.</p>
+    <p class="subtitle">Crée des Shorts 9:16 avec une analyse Gemini cloud.</p>
 
-    <details class="guide">
-      <summary>Réglages IA</summary>
+    <details class="guide" id="gemini-settings">
+      <summary>Réglages IA — Gemini cloud</summary>
       <div class="settings-content">
-        <label class="field">Fournisseur IA
-          <select id="ai-provider">
-            <option value="mistral">Mistral</option>
-            <option value="gemini">Gemini</option>
-          </select>
-        </label>
-        <label class="field">Modèle IA
-          <select id="ai-model" aria-label="Modèle IA">
-            <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
-          </select>
-        </label>
-        <label class="field">Clé API <span id="ai-provider-label">Mistral</span> (optionnelle)
-          <input id="mistral-key" type="password" autocomplete="off" placeholder="Colle ta clé ici">
+        <p class="file-name">Le meilleur modèle Gemini disponible pour ta clé est choisi automatiquement. Aucun modèle local n’est utilisé.</p>
+        <label class="field">Clé API Gemini
+          <input id="gemini-key" type="password" autocomplete="off" placeholder="Colle ta clé API Gemini">
         </label>
         <div class="settings-actions">
-          <button id="save-ai-model" class="secondary" type="button">Enregistrer le modèle</button>
-          <button id="test-ai" class="secondary" type="button">Tester la connexion IA</button>
-          <button id="save-mistral-key" class="secondary" type="button">Enregistrer la clé</button>
-          <button id="remove-mistral-key" class="danger" type="button" hidden>Retirer la clé</button>
+          <button id="save-gemini-key" class="secondary" type="button">Enregistrer la clé</button>
+          <button id="test-gemini" class="secondary" type="button">Tester la connexion</button>
+          <button id="remove-gemini-key" class="danger" type="button" hidden>Retirer la clé</button>
         </div>
-        <p id="mistral-key-status" class="file-name">Vérification des réglages…</p>
-        <p class="file-name">Si la clé est configurée, la transcription et les extraits sont envoyés au fournisseur IA sélectionné.</p>
+        <p id="gemini-status" class="file-name" role="status">Vérification de la clé…</p>
       </div>
     </details>
 
-    <details class="guide" id="whisper-settings">
-      <summary>Transcription locale Whisper</summary>
-      <div class="settings-content">
-        <label class="field">Exécutable Whisper
-          <input id="whisper-command" type="text" autocomplete="off" placeholder="whisper">
-        </label>
-        <div class="form-grid">
-          <label class="field">Modèle local
-            <input id="whisper-model" type="text" autocomplete="off" placeholder="base">
-          </label>
-          <label class="field">Langue (facultatif)
-            <input id="whisper-language" type="text" autocomplete="off" placeholder="Détection automatique">
-          </label>
-          <label class="field">Délai en millisecondes
-            <input id="whisper-timeout" type="number" min="1000" max="600000" step="1000">
-          </label>
-        </div>
-        <div class="settings-actions">
-          <button id="save-whisper" class="secondary" type="button">Enregistrer les réglages Whisper</button>
-        </div>
-        <p id="whisper-status" class="file-name">Les réglages sont enregistrés sur ce PC.</p>
-      </div>
-    </details>
-
-    <h2 class="section-title">Créer un Short</h2>
+    <h2>Créer un Short</h2>
     <form id="analyze-form" class="form-grid">
-      <label class="field">Lien YouTube <span class="file-name">(facultatif pour une vidéo locale)</span>
+      <label class="field">Lien YouTube <span class="file-name">(avec sous-titres)</span>
         <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=...">
       </label>
       <label class="field">Durée visée en secondes
         <input id="duration" type="number" min="15" max="90" value="40">
       </label>
-      <label class="field field-wide clip-select-label"><input id="local-transcription" class="check-input" type="checkbox"> Utiliser Whisper en local pour transcrire une vidéo sans lien YouTube</label>
-      <label class="field field-wide clip-select-label"><input id="detect-silences" class="check-input" type="checkbox"> Détecter les silences avec FFmpeg pour affiner les coupes</label>
-      <label class="field field-wide">Fichier de sous-titres SRT/VTT <span class="file-name">(facultatif, 100000 caractères maximum)</span>
+      <label class="field field-wide">Sous-titres SRT/VTT <span class="file-name">(nécessaires pour une vidéo locale sans lien YouTube)</span>
         <input id="subtitle-file" type="file" accept=".srt,.vtt,text/plain">
-        <span id="subtitle-name" class="file-name">Aucun fichier de sous-titres sélectionné</span>
+        <span id="subtitle-name" class="file-name">Aucun fichier sélectionné</span>
       </label>
       <div class="field field-wide">
         <span>Vidéo source</span>
         <div id="file-drop" class="file-drop">
           <input id="video-file" type="file" accept="video/*" hidden>
           <button id="choose-video" class="file-button" type="button">Choisir une vidéo</button>
-          <span class="file-name">ou glisse-dépose une vidéo ici</span>
+          <span class="file-name">ou glisse-dépose ta vidéo ici</span>
           <span id="file-name" class="file-name">Aucun fichier sélectionné</span>
         </div>
       </div>
-      <details class="advanced-options field-wide">
-        <summary>Options avancées <span>Supprimer le fichier original</span></summary>
-        <div class="advanced-content">
-          <label class="field">Nom exact du fichier original
-            <input id="original-file-name" type="text" autocomplete="off" placeholder="ex. ma-video.mp4">
-          </label>
-          <div class="settings-actions">
-            <button id="delete-original" class="danger" type="button">Choisir le dossier parent</button>
-            <button id="confirm-delete-original" class="danger" type="button" hidden>Confirmer la suppression</button>
-          </div>
-          <span class="file-name">Chrome/Edge uniquement : choisis le dossier parent puis le nom exact du fichier. Sa copie ClipFinder reste gérée séparément.</span>
-        </div>
-      </details>
-      <button id="analyze" class="primary field-wide" type="submit">Analyser la vidéo</button>
+      <button id="analyze" class="primary field-wide" type="submit">Analyser avec Gemini</button>
     </form>
 
     <div class="status-row">
-      <div id="status" role="status" aria-live="polite">Sélectionne une vidéo pour commencer.</div>
+      <div id="status" role="status" aria-live="polite">Importe une vidéo et configure ta clé Gemini pour commencer.</div>
       <button id="retry-ai" class="secondary" type="button" hidden>Réessayer</button>
     </div>
     <div id="operation-area" hidden>
@@ -280,23 +116,18 @@
       <span id="operation-label" class="file-name"></span>
       <button id="cancel-operation" class="secondary" type="button">Annuler</button>
     </div>
-    <p id="clips-help" class="file-name" hidden>Modifie les temps, utilise les flèches pour réorganiser ou supprime un clip avant l’export.</p>
+
+    <p id="clips-help" class="file-name" hidden>Modifie les temps ou réorganise les clips avant l’export.</p>
     <ol id="clips"></ol>
     <section id="clip-preview-area" hidden>
       <h2>Aperçu du segment</h2>
       <video id="clip-preview" controls playsinline></video>
     </section>
-    <section id="metadata-area" hidden>
-      <h2>Titre + description + hashtags</h2>
-      <pre id="metadata-output"></pre>
-      <button id="copy-metadata" class="secondary" type="button">Copier le texte</button>
-    </section>
     <label id="approve-label" hidden><input id="approve" type="checkbox"> J’ai vérifié les moments proposés</label>
     <div id="export-area" hidden>
       <div class="settings-actions">
         <button id="select-all-clips" class="secondary" type="button">Tout sélectionner</button>
-        <button id="batch-metadata" class="secondary" type="button">Générer les métadonnées groupées</button>
-        <button id="save-plan" class="secondary" type="button" disabled>Enregistrer les modifications</button>
+        <button id="save-plan" class="secondary" type="button" disabled>Enregistrer le plan</button>
       </div>
       <label class="field">Qualité d’export
         <select id="quality">
@@ -304,62 +135,42 @@
           <option value="1080">Haute — 1080 × 1920</option>
         </select>
       </label>
-      <div class="settings-actions">
-        <button id="export-srt" class="secondary" type="button">Exporter les sous-titres SRT</button>
-        <button id="export-vtt" class="secondary" type="button">Exporter les sous-titres VTT</button>
-      </div>
       <button id="export" class="secondary" type="button" disabled>Exporter en 9:16</button>
     </div>
     <div id="outputs"></div>
 
-    <h2 class="section-title library-title">Bibliothèque</h2>
+    <h2>Bibliothèque</h2>
     <details id="shorts-library" class="library-section">
-      <summary><span class="summary-label">Mes Shorts générés</span><span id="shorts-count" class="category-count">0</span></summary>
+      <summary><span>Mes Shorts générés</span><span id="shorts-count" class="category-count">0</span></summary>
       <div class="library-content">
-        <div class="library-tools">
-          <input id="shorts-search" type="search" placeholder="Rechercher un Short" aria-label="Rechercher un Short">
-          <select id="shorts-sort" aria-label="Trier les Shorts">
-            <option value="recent">Plus récents</option>
-            <option value="name">Nom A–Z</option>
-            <option value="size">Taille décroissante</option>
-          </select>
-          <button id="download-shorts" class="file-button" type="button" hidden>Télécharger tout (.zip)</button>
-        </div>
         <div class="shorts-header">
           <p class="file-name">Tes exports verticaux 9:16.</p>
+          <button id="download-shorts" class="file-button" type="button" hidden>Télécharger tout (.zip)</button>
           <button id="refresh" class="secondary" type="button">Actualiser</button>
         </div>
-        <p id="shorts-empty" class="file-name">Aucun Short généré pour le moment.</p>
+        <p id="shorts-empty" class="file-name">Aucun Short généré.</p>
         <div id="shorts-grid" class="shorts-grid"></div>
       </div>
     </details>
     <details id="plans-library" class="library-section">
-      <summary><span class="summary-label">Mes plans de clips</span><span id="plans-count" class="category-count">0</span></summary>
+      <summary><span>Mes plans de clips</span><span id="plans-count" class="category-count">0</span></summary>
       <div class="library-content">
         <div class="shorts-header">
-          <p class="file-name">Retrouve et reprends tes analyses enregistrées.</p>
+          <p class="file-name">Retrouve tes analyses enregistrées.</p>
           <button id="refresh-plans" class="secondary" type="button">Actualiser</button>
         </div>
-        <p id="plans-empty" class="file-name">Aucun plan enregistré pour le moment.</p>
-        <div id="plans-grid" class="plans-list"></div>
+        <p id="plans-empty" class="file-name">Aucun plan enregistré.</p>
+        <div id="plans-grid"></div>
       </div>
     </details>
     <details id="uploads-library" class="library-section">
-      <summary><span class="summary-label">Mes vidéos importées</span><span id="uploads-count" class="category-count">0</span></summary>
+      <summary><span>Mes vidéos importées</span><span id="uploads-count" class="category-count">0</span></summary>
       <div class="library-content">
-        <div class="library-tools library-tools-two">
-          <input id="uploads-search" type="search" placeholder="Rechercher une vidéo" aria-label="Rechercher une vidéo">
-          <select id="uploads-sort" aria-label="Trier les vidéos importées">
-            <option value="recent">Plus récentes</option>
-            <option value="name">Nom A–Z</option>
-            <option value="size">Taille décroissante</option>
-          </select>
-        </div>
         <div class="shorts-header">
-          <p class="file-name">Tes sources réutilisables depuis ton PC.</p>
+          <p class="file-name">Tes sources réutilisables.</p>
           <button id="refresh-uploads" class="secondary" type="button">Actualiser</button>
         </div>
-        <p id="uploads-empty" class="file-name">Aucune vidéo importée pour le moment.</p>
+        <p id="uploads-empty" class="file-name">Aucune vidéo importée.</p>
         <div id="uploads-grid" class="shorts-grid"></div>
       </div>
     </details>
@@ -369,110 +180,70 @@
     const form = document.getElementById('analyze-form');
     const statusBox = document.getElementById('status');
     const clipsBox = document.getElementById('clips');
+    const clipsHelp = document.getElementById('clips-help');
     const approveLabel = document.getElementById('approve-label');
     const approve = document.getElementById('approve');
     const exportArea = document.getElementById('export-area');
     const exportButton = document.getElementById('export');
     const selectAllClipsButton = document.getElementById('select-all-clips');
+    const savePlanButton = document.getElementById('save-plan');
     const quality = document.getElementById('quality');
     const outputs = document.getElementById('outputs');
     const fileInput = document.getElementById('video-file');
     const chooseVideoButton = document.getElementById('choose-video');
     const fileName = document.getElementById('file-name');
+    const fileDrop = document.getElementById('file-drop');
     const analyzeButton = document.getElementById('analyze');
+    const urlInput = document.getElementById('url');
+    const durationInput = document.getElementById('duration');
+    const subtitleFileInput = document.getElementById('subtitle-file');
+    const subtitleName = document.getElementById('subtitle-name');
+    const operationArea = document.getElementById('operation-area');
+    const operationProgress = document.getElementById('operation-progress');
+    const operationLabel = document.getElementById('operation-label');
+    const cancelOperationButton = document.getElementById('cancel-operation');
+    const retryAiButton = document.getElementById('retry-ai');
+    const clipPreviewArea = document.getElementById('clip-preview-area');
+    const clipPreview = document.getElementById('clip-preview');
+    const geminiKeyInput = document.getElementById('gemini-key');
+    const saveGeminiKeyButton = document.getElementById('save-gemini-key');
+    const testGeminiButton = document.getElementById('test-gemini');
+    const removeGeminiKeyButton = document.getElementById('remove-gemini-key');
+    const geminiStatus = document.getElementById('gemini-status');
     const shortsGrid = document.getElementById('shorts-grid');
     const shortsEmpty = document.getElementById('shorts-empty');
     const shortsCount = document.getElementById('shorts-count');
-    const refreshButton = document.getElementById('refresh');
-    const shortsSearch = document.getElementById('shorts-search');
-    const shortsSort = document.getElementById('shorts-sort');
     const downloadShortsButton = document.getElementById('download-shorts');
-    const uploadsGrid = document.getElementById('uploads-grid');
-    const uploadsEmpty = document.getElementById('uploads-empty');
-    const uploadsCount = document.getElementById('uploads-count');
-    const uploadsSearch = document.getElementById('uploads-search');
-    const uploadsSort = document.getElementById('uploads-sort');
-    const refreshUploadsButton = document.getElementById('refresh-uploads');
-    const metadataArea = document.getElementById('metadata-area');
-    const metadataOutput = document.getElementById('metadata-output');
-    const copyMetadataButton = document.getElementById('copy-metadata');
-    const clipPreviewArea = document.getElementById('clip-preview-area');
-    const clipPreview = document.getElementById('clip-preview');
-    const operationArea = document.getElementById('operation-area');
-    const cancelOperationButton = document.getElementById('cancel-operation');
-    const aiProviderSelect = document.getElementById('ai-provider');
-    const aiProviderLabel = document.getElementById('ai-provider-label');
-    const aiModelSelect = document.getElementById('ai-model');
-    const saveAiModelButton = document.getElementById('save-ai-model');
-    const retryAiButton = document.getElementById('retry-ai');
-    const mistralKeyInput = document.getElementById('mistral-key');
-    const saveMistralKeyButton = document.getElementById('save-mistral-key');
-    const removeMistralKeyButton = document.getElementById('remove-mistral-key');
-    const mistralKeyStatus = document.getElementById('mistral-key-status');
-    const deleteOriginalButton = document.getElementById('delete-original');
-    const confirmDeleteOriginalButton = document.getElementById('confirm-delete-original');
-    const originalFileNameInput = document.getElementById('original-file-name');
-    const urlInput = document.getElementById('url');
-    const durationInput = document.getElementById('duration');
-    const localTranscriptionInput = document.getElementById('local-transcription');
-    const batchMetadataButton = document.getElementById('batch-metadata');
-    const testAiButton = document.getElementById('test-ai');
-    const clipsHelp = document.getElementById('clips-help');
-    const detectSilencesInput = document.getElementById('detect-silences');
-    const subtitleFileInput = document.getElementById('subtitle-file');
-    const subtitleName = document.getElementById('subtitle-name');
-    const savePlanButton = document.getElementById('save-plan');
-    const exportSrtButton = document.getElementById('export-srt');
-    const exportVttButton = document.getElementById('export-vtt');
+    const refreshButton = document.getElementById('refresh');
     const plansGrid = document.getElementById('plans-grid');
     const plansEmpty = document.getElementById('plans-empty');
     const plansCount = document.getElementById('plans-count');
     const refreshPlansButton = document.getElementById('refresh-plans');
-    const operationProgress = document.getElementById('operation-progress');
-    const operationLabel = document.getElementById('operation-label');
-    const whisperCommandInput = document.getElementById('whisper-command');
-    const whisperModelInput = document.getElementById('whisper-model');
-    const whisperLanguageInput = document.getElementById('whisper-language');
-    const whisperTimeoutInput = document.getElementById('whisper-timeout');
-    const saveWhisperButton = document.getElementById('save-whisper');
-    const whisperStatus = document.getElementById('whisper-status');
+    const uploadsGrid = document.getElementById('uploads-grid');
+    const uploadsEmpty = document.getElementById('uploads-empty');
+    const uploadsCount = document.getElementById('uploads-count');
+    const refreshUploadsButton = document.getElementById('refresh-uploads');
 
     let planId = null;
     let selectedUploadId = null;
-    let selectedVideoUrl = null;
-    let originalDirectoryHandle = null;
     let csrfToken = null;
     let csrfPromise = null;
     let activeOperation = null;
     let planGeneration = 0;
-    let metadataGeneration = 0;
-    let retryAiType = null;
-    let retryMetadataAction = null;
     let currentClips = [];
     let planDuration = 0;
     let planDirty = false;
     let selectedSubtitle = null;
-
-    const AI_MODEL_OPTIONS = {
-      mistral: ['mistral-small-latest', 'mistral-medium-latest', 'mistral-large-latest'],
-      gemini: ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-flash-latest'],
-    };
-
-    function clearAiRetry() {
-      retryAiType = null;
-      retryMetadataAction = null;
-      retryAiButton.hidden = true;
-    }
-
-    function showAiRetry(type, action = null) {
-      retryAiType = type;
-      retryMetadataAction = action;
-      retryAiButton.hidden = false;
-    }
+    let geminiConfigured = false;
 
     function showStatus(message, isError = false) {
       statusBox.textContent = message;
       statusBox.className = isError ? 'error' : '';
+    }
+
+    function setGeminiStatus(message, isError = false, success = false) {
+      geminiStatus.textContent = message;
+      geminiStatus.className = isError ? 'error' : success ? 'success' : 'file-name';
     }
 
     async function getCsrfToken() {
@@ -498,19 +269,91 @@
       return fetch(path, { ...options, headers });
     }
 
-    function cancelOperation(operation) {
-      if (!operation) return;
-      if (operation.type === 'export' || operation.type === 'upload') {
-        const endpoint = operation.type === 'export' ? '/api/export' : '/api/upload';
-        apiFetch(`${endpoint}?requestId=${encodeURIComponent(operation.requestId)}`, { method: 'DELETE' })
-          .catch((error) => {
-            if (activeOperation === operation) showStatus(error.message, true);
-          })
-          .finally(() => operation.controller.abort());
-      } else {
-        operation.controller.abort();
-      }
+    function formatTime(seconds) {
+      const total = Math.max(0, Math.round(Number(seconds) || 0));
+      return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
     }
+
+    function formatSize(bytes) {
+      return `${(Number(bytes || 0) / 1024 / 1024).toFixed(1)} Mo`;
+    }
+
+    function clipThumbnailUrl(clip) {
+      return selectedUploadId ? `/api/thumbnails/upload/${encodeURIComponent(selectedUploadId)}?start=${encodeURIComponent(String(clip.start))}` : '';
+    }
+
+    async function loadGeminiSettings() {
+      const response = await apiFetch('/api/settings');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Impossible de charger les réglages Gemini.');
+      geminiConfigured = Boolean(data.geminiConfigured);
+      removeGeminiKeyButton.hidden = !geminiConfigured;
+      setGeminiStatus(geminiConfigured
+        ? 'Clé Gemini enregistrée. Le modèle sera choisi automatiquement.'
+        : 'Aucune clé Gemini enregistrée. Ajoute ta clé pour utiliser le cloud.');
+    }
+
+    saveGeminiKeyButton.addEventListener('click', async () => {
+      const apiKey = geminiKeyInput.value.trim();
+      if (!apiKey) {
+        setGeminiStatus('Colle d’abord ta clé API Gemini.', true);
+        return;
+      }
+      saveGeminiKeyButton.disabled = true;
+      try {
+        const response = await apiFetch('/api/settings/gemini', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ apiKey }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Enregistrement impossible.');
+        geminiKeyInput.value = '';
+        await loadGeminiSettings();
+        setGeminiStatus('Clé Gemini enregistrée. Teste maintenant la connexion.');
+      } catch (error) {
+        setGeminiStatus(error.message, true);
+      } finally {
+        saveGeminiKeyButton.disabled = false;
+      }
+    });
+
+    removeGeminiKeyButton.addEventListener('click', async () => {
+      if (!window.confirm('Retirer la clé API Gemini de ce PC ?')) return;
+      removeGeminiKeyButton.disabled = true;
+      try {
+        const response = await apiFetch('/api/settings/gemini', { method: 'DELETE' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Suppression impossible.');
+        await loadGeminiSettings();
+        setGeminiStatus('Clé Gemini retirée. L’analyse cloud est bloquée.');
+      } catch (error) {
+        setGeminiStatus(error.message, true);
+      } finally {
+        removeGeminiKeyButton.disabled = false;
+      }
+    });
+
+    testGeminiButton.addEventListener('click', async () => {
+      testGeminiButton.disabled = true;
+      setGeminiStatus('Test de connexion Gemini en cours…');
+      try {
+        const response = await apiFetch('/api/settings/test', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Test de connexion impossible.');
+        setGeminiStatus(`✅ Connexion Gemini réussie. Modèle utilisé : ${data.model}.`, false, true);
+        showStatus(`Connexion Gemini validée avec ${data.model}.`);
+      } catch (error) {
+        setGeminiStatus(`❌ ${error.message}`, true);
+        showStatus(error.message, true);
+      } finally {
+        testGeminiButton.disabled = false;
+      }
+    });
 
     function getSelectedClipIndexes() {
       return [...clipsBox.querySelectorAll('.clip-select:checked')]
@@ -525,27 +368,20 @@
       selectAllClipsButton.disabled = exporting;
       approve.disabled = exporting;
       clipsBox.querySelectorAll('.clip-select, .clip-time, .clip-action').forEach((input) => { input.disabled = exporting; });
-      batchMetadataButton.disabled = Boolean(activeOperation) || currentClips.length === 0;
       savePlanButton.disabled = Boolean(activeOperation) || !planId || !planDirty;
-      exportSrtButton.disabled = Boolean(activeOperation) || !planId || count === 0;
-      exportVttButton.disabled = Boolean(activeOperation) || !planId || count === 0;
       exportButton.disabled = Boolean(activeOperation) || !planId || !approve.checked || count === 0;
-      exportButton.textContent = count
-        ? `Exporter ${count} clip${count > 1 ? 's' : ''} en 9:16`
-        : 'Sélectionne au moins un clip';
+      exportButton.textContent = count ? `Exporter ${count} clip${count > 1 ? 's' : ''} en 9:16` : 'Sélectionne au moins un clip';
     }
 
-    function beginOperation(type, cancellable = true) {
-      if (activeOperation) cancelOperation(activeOperation);
-      const operation = { type, controller: new AbortController(), cancellable };
-      if (type === 'export' || type === 'upload') {
-        operation.requestId = globalThis.crypto?.randomUUID?.() || `${type}-${Date.now()}-${Math.floor(Math.random() * 1000000000)}`;
-      }
+    function beginOperation(type) {
+      if (activeOperation) return null;
+      const operation = { type, controller: new AbortController() };
+      if (type === 'export' || type === 'upload') operation.requestId = globalThis.crypto?.randomUUID?.() || `${type}-${Date.now()}`;
       activeOperation = operation;
       operationArea.hidden = false;
-      cancelOperationButton.hidden = !cancellable;
+      cancelOperationButton.hidden = type === 'analyze';
       analyzeButton.disabled = true;
-      operationLabel.textContent = type === 'export' ? 'Préparation de l’export…' : type === 'upload' ? 'Import de la vidéo…' : 'Analyse de la vidéo…';
+      operationLabel.textContent = type === 'export' ? 'Préparation de l’export…' : type === 'upload' ? 'Import de la vidéo…' : 'Analyse Gemini cloud… 60 secondes maximum.';
       if (type === 'export') {
         operationProgress.max = Math.max(1, getSelectedClipIndexes().length);
         operationProgress.value = 0;
@@ -565,584 +401,58 @@
       updateExportState();
     }
 
+    function cancelOperation(operation) {
+      if (!operation || operation.type === 'analyze') return;
+      const endpoint = operation.type === 'export' ? '/api/export' : '/api/upload';
+      apiFetch(`${endpoint}?requestId=${encodeURIComponent(operation.requestId)}`, { method: 'DELETE' })
+        .catch((error) => showStatus(error.message, true))
+        .finally(() => operation.controller.abort());
+    }
+
     function invalidatePlan(clearClips = false) {
-      metadataGeneration += 1;
-      clearAiRetry();
+      planGeneration += 1;
       planId = null;
       planDirty = false;
-      savePlanButton.disabled = true;
       approve.checked = false;
       approveLabel.hidden = true;
       exportArea.hidden = true;
-      exportButton.disabled = true;
       outputs.replaceChildren();
-      metadataArea.hidden = true;
-      metadataOutput.textContent = '';
       clipPreview.pause();
-      clipPreview.onloadedmetadata = null;
-      clipPreview.ontimeupdate = null;
       clipPreview.removeAttribute('src');
       clipPreview.load();
       clipPreviewArea.hidden = true;
-      batchMetadataButton.disabled = true;
+      retryAiButton.hidden = true;
       if (clearClips) {
         currentClips = [];
         planDuration = 0;
         clipsBox.replaceChildren();
         clipsHelp.hidden = true;
-        approveLabel.hidden = true;
-        exportArea.hidden = true;
       }
-    }
-
-    function formatTime(seconds) {
-      const total = Math.max(0, Math.round(seconds));
-      const minutes = Math.floor(total / 60);
-      const rest = total % 60;
-      return `${minutes}:${String(rest).padStart(2, '0')}`;
-    }
-
-    function formatSize(bytes) {
-      return `${(bytes / 1024 / 1024).toFixed(1)} Mo`;
-    }
-
-    function applyLibraryView(grid, searchInput, sortSelect, emptyElement, emptyText) {
-      const query = searchInput.value.trim().toLowerCase();
-      const cards = [...grid.children];
-      cards.forEach((card) => {
-        card.hidden = Boolean(query) && !(card.dataset.search || '').includes(query);
-      });
-      const sort = sortSelect.value;
-      cards.sort((a, b) => {
-        if (sort === 'name') return a.dataset.name.localeCompare(b.dataset.name, undefined, { numeric: true, sensitivity: 'base' });
-        if (sort === 'size') return Number(b.dataset.size) - Number(a.dataset.size);
-        return Number(b.dataset.updated) - Number(a.dataset.updated);
-      });
-      cards.forEach((card) => grid.append(card));
-      const visible = cards.some((card) => !card.hidden);
-      emptyElement.hidden = visible;
-      emptyElement.textContent = query ? `Aucun résultat pour « ${searchInput.value.trim()} ».` : emptyText;
-    }
-
-    function selectedAiProvider() {
-      return aiProviderSelect.value === 'gemini' ? 'gemini' : 'mistral';
-    }
-
-    function aiProviderName(provider = selectedAiProvider()) {
-      return provider === 'gemini' ? 'Gemini' : 'Mistral';
-    }
-
-    function aiModeLabel(mode) {
-      if (mode === 'gemini') return 'Gemini';
-      if (mode === 'mistral') return 'Mistral';
-      return 'locale';
-    }
-
-    function renderAiModels(provider, selectedModel) {
-      const options = AI_MODEL_OPTIONS[provider] || [];
-      const current = selectedModel || options[0] || '';
-      const models = [...new Set([current, ...options].filter(Boolean))];
-      aiModelSelect.replaceChildren();
-      models.forEach((model) => {
-        const option = document.createElement('option');
-        option.value = model;
-        option.textContent = model;
-        aiModelSelect.append(option);
-      });
-      aiModelSelect.value = current;
-    }
-
-    async function loadMistralSettings() {
-      const response = await apiFetch('/api/settings');
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Impossible de charger les réglages.');
-      const provider = data.aiProvider === 'gemini' ? 'gemini' : 'mistral';
-      aiProviderSelect.value = provider;
-      aiProviderLabel.textContent = aiProviderName(provider);
-      const model = data.models?.[provider] || data.aiModel;
-      renderAiModels(provider, model);
-      const configured = provider === 'gemini' ? data.geminiConfigured : data.mistralConfigured;
-      removeMistralKeyButton.hidden = !configured;
-      mistralKeyStatus.textContent = configured
-        ? `Clé ${aiProviderName(provider)} configurée sur ce PC. Elle reste masquée.`
-        : `Aucune clé ${aiProviderName(provider)} configurée : la génération locale est utilisée.`;
-      const whisper = data.whisper || {};
-      whisperCommandInput.value = whisper.command || 'whisper';
-      whisperModelInput.value = whisper.model || 'base';
-      whisperLanguageInput.value = whisper.language || '';
-      whisperTimeoutInput.value = String(whisper.timeoutMs || 600000);
-      whisperStatus.textContent = 'Réglages Whisper chargés depuis ce PC.';
-    }
-
-    aiProviderSelect.addEventListener('change', async () => {
-      const provider = selectedAiProvider();
-      aiProviderSelect.disabled = true;
-      try {
-        const response = await apiFetch('/api/settings/provider', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ provider }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Changement de fournisseur impossible.');
-        await loadMistralSettings();
-        showStatus(`Fournisseur actif : ${aiProviderName(provider)}.`);
-      } catch (error) {
-        showStatus(error.message, true);
-        await loadMistralSettings().catch(() => {});
-      } finally {
-        aiProviderSelect.disabled = false;
-      }
-    });
-
-    saveAiModelButton.addEventListener('click', async () => {
-      const provider = selectedAiProvider();
-      const model = aiModelSelect.value.trim();
-      if (!model) {
-        showStatus('Choisis un modèle IA.', true);
-        return;
-      }
-      saveAiModelButton.disabled = true;
-      try {
-        const response = await apiFetch('/api/settings/model', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ provider, model }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Enregistrement du modèle impossible.');
-        await loadMistralSettings();
-        showStatus(`Modèle ${aiProviderName(provider)} enregistré : ${data.model}.`);
-      } catch (error) {
-        showStatus(error.message, true);
-      } finally {
-        saveAiModelButton.disabled = false;
-      }
-    });
-
-    saveMistralKeyButton.addEventListener('click', async () => {
-      const provider = selectedAiProvider();
-      const providerName = aiProviderName(provider);
-      const apiKey = mistralKeyInput.value.trim();
-      if (!apiKey) {
-        showStatus(`Colle d’abord ta clé API ${providerName}.`, true);
-        return;
-      }
-      saveMistralKeyButton.disabled = true;
-      try {
-        const endpoint = provider === 'gemini' ? '/api/settings/gemini' : '/api/settings/mistral';
-        const response = await apiFetch(endpoint, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ apiKey }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Enregistrement impossible.');
-        mistralKeyInput.value = '';
-        await loadMistralSettings();
-        showStatus(`Clé ${providerName} enregistrée.${data.persistent === false ? ' Elle reste active pour cette session uniquement.' : ''}`);
-      } catch (error) {
-        showStatus(error.message, true);
-      } finally {
-        saveMistralKeyButton.disabled = false;
-      }
-    });
-
-    removeMistralKeyButton.addEventListener('click', async () => {
-      const provider = selectedAiProvider();
-      const providerName = aiProviderName(provider);
-      if (!window.confirm(`Retirer la clé API ${providerName} de ce PC ?`)) return;
-      removeMistralKeyButton.disabled = true;
-      try {
-        const endpoint = provider === 'gemini' ? '/api/settings/gemini' : '/api/settings/mistral';
-        const response = await apiFetch(endpoint, { method: 'DELETE' });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Suppression impossible.');
-        mistralKeyInput.value = '';
-        await loadMistralSettings();
-        showStatus(`Clé ${providerName} retirée. La génération locale est active.`);
-      } catch (error) {
-        showStatus(error.message, true);
-      } finally {
-        removeMistralKeyButton.disabled = false;
-      }
-    });
-
-    saveWhisperButton.addEventListener('click', async () => {
-      saveWhisperButton.disabled = true;
-      try {
-        const response = await apiFetch('/api/settings/whisper', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            command: whisperCommandInput.value,
-            model: whisperModelInput.value,
-            language: whisperLanguageInput.value,
-            timeoutMs: Number(whisperTimeoutInput.value),
-          }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Enregistrement Whisper impossible.');
-        whisperStatus.textContent = 'Réglages Whisper enregistrés sur ce PC.';
-        showStatus(`Réglages Whisper enregistrés : ${data.whisper.model}.`);
-      } catch (error) {
-        whisperStatus.textContent = error.message;
-        showStatus(error.message, true);
-      } finally {
-        saveWhisperButton.disabled = false;
-      }
-    });
-
-    testAiButton.addEventListener('click', async () => {
-      const provider = selectedAiProvider();
-      const model = aiModelSelect.value.trim();
-      testAiButton.disabled = true;
-      showStatus(`Test de connexion ${aiProviderName(provider)}…`);
-      try {
-        const response = await apiFetch('/api/settings/test', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ provider, model }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Test de connexion impossible.');
-        await loadMistralSettings();
-        showStatus(data.fallback
-          ? `Connexion réussie avec ${aiProviderName(data.provider)}. Bascule automatique effectuée ; modèle ${data.model}.`
-          : `Connexion ${aiProviderName(data.provider)} validée avec le modèle ${data.model}.`);
-      } catch (error) {
-        showStatus(error.message, true);
-      } finally {
-        testAiButton.disabled = false;
-      }
-    });
-
-    retryAiButton.addEventListener('click', () => {
-      if (activeOperation) return;
-      if (retryAiType === 'analysis') form.requestSubmit();
-      else if (retryAiType === 'metadata' && retryMetadataAction) retryMetadataAction();
-    });
-
-    async function loadUploads() {
-      const response = await apiFetch('/api/uploads');
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Impossible de charger les vidéos importées.');
-      uploadsCount.textContent = String(data.videos.length);
-      uploadsGrid.replaceChildren();
-      uploadsEmpty.hidden = data.videos.length > 0;
-      data.videos.forEach((video) => {
-        const card = document.createElement('article');
-        card.className = 'short-card';
-        card.dataset.name = video.name;
-        card.dataset.search = video.name.toLowerCase();
-        card.dataset.size = String(video.size);
-        card.dataset.updated = String(video.updatedAt || 0);
-        const preview = document.createElement('img');
-        preview.className = 'library-thumbnail';
-        if (video.thumbnailUrl) preview.src = video.thumbnailUrl;
-        preview.alt = `Miniature de ${video.name}`;
-        preview.loading = 'lazy';
-        const title = document.createElement('strong');
-        title.textContent = video.name;
-        const meta = document.createElement('span');
-        meta.className = 'file-name';
-        meta.textContent = formatSize(video.size);
-        const use = document.createElement('button');
-        use.type = 'button';
-        use.className = 'secondary';
-        use.textContent = 'Utiliser';
-        use.addEventListener('click', () => selectExistingUpload(video));
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'danger';
-        remove.textContent = 'Supprimer';
-        remove.addEventListener('click', () => removeVideo('upload', video.id, video.name));
-        card.append(preview, title, meta, use, remove);
-        uploadsGrid.append(card);
-      });
-      applyLibraryView(uploadsGrid, uploadsSearch, uploadsSort, uploadsEmpty, 'Aucune vidéo importée pour le moment.');
-    }
-
-    async function loadPlans() {
-      const response = await apiFetch('/api/plans');
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Impossible de charger les plans.');
-      plansCount.textContent = String(data.plans.length);
-      plansGrid.replaceChildren();
-      plansEmpty.hidden = data.plans.length > 0;
-      data.plans.forEach((plan) => {
-        const card = document.createElement('article');
-        card.className = 'plan-card';
-        const info = document.createElement('div');
-        const title = document.createElement('strong');
-        title.textContent = plan.name;
-        const meta = document.createElement('span');
-        meta.className = 'file-name';
-        meta.textContent = `${plan.clipCount} clip${plan.clipCount > 1 ? 's' : ''} · ${new Date(plan.updatedAt).toLocaleString()}`;
-        info.append(title, meta);
-        const actions = document.createElement('div');
-        actions.className = 'plan-card-actions';
-        const open = document.createElement('button');
-        open.type = 'button';
-        open.className = 'secondary';
-        open.textContent = 'Ouvrir';
-        open.addEventListener('click', () => openPlan(plan.id).catch((error) => showStatus(error.message, true)));
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'danger';
-        remove.textContent = 'Supprimer';
-        remove.addEventListener('click', () => removePlan(plan.id, plan.name));
-        actions.append(open, remove);
-        card.append(info, actions);
-        plansGrid.append(card);
-      });
-    }
-
-    async function openPlan(id) {
-      if (activeOperation) cancelOperation(activeOperation);
-      const response = await apiFetch(`/api/plans/${encodeURIComponent(id)}`);
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Impossible d’ouvrir le plan.');
-      const plan = data.plan;
-      planGeneration += 1;
-      invalidatePlan(true);
-      clearSubtitleSelection();
-      selectedUploadId = plan.uploadId;
-      selectedVideoUrl = `/media/uploads/${plan.uploadId}`;
-      urlInput.value = '';
-      fileInput.value = '';
-      fileName.textContent = plan.name || 'Vidéo importée';
-      planId = plan.id;
-      currentClips = plan.clips.map((clip) => ({ ...clip }));
-      planDuration = Number(plan.duration) || Math.max(0, ...currentClips.map((clip) => Number(clip.end) || 0));
-      planDirty = false;
-      renderClips();
-      approve.checked = false;
-      approveLabel.hidden = false;
-      exportArea.hidden = false;
-      showStatus(`Plan ouvert : ${plan.name}`);
-    }
-
-    async function saveCurrentPlan() {
-      if (!planId || !planDirty) return;
-      const response = await apiFetch(`/api/plans/${encodeURIComponent(planId)}`, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ clips: currentClips }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Enregistrement du plan impossible.');
-      planDirty = false;
       updateExportState();
-      showStatus('Modifications du plan enregistrées.');
-      await loadPlans().catch(() => {});
     }
 
-    async function removePlan(id, name) {
-      if (!window.confirm(`Supprimer le plan « ${name} » ?`)) return;
-      try {
-        const response = await apiFetch(`/api/plans/${encodeURIComponent(id)}`, { method: 'DELETE' });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Suppression impossible.');
-        if (planId === id) invalidatePlan(true);
-        showStatus(`Plan « ${name} » supprimé.`);
-        await loadPlans();
-      } catch (error) {
-        showStatus(error.message, true);
-      }
-    }
-
-    function selectExistingUpload(video) {
-      if (activeOperation?.type === 'upload') {
-        showStatus('Attends la fin de l’import avant de changer de vidéo.', true);
-        return;
-      }
-      if (activeOperation) cancelOperation(activeOperation);
-      clearSubtitleSelection();
+    function markClipEdited() {
       planGeneration += 1;
-      selectedUploadId = video.id;
-      selectedVideoUrl = video.url;
-      urlInput.value = '';
-      fileInput.value = '';
-      fileName.textContent = video.name;
-      invalidatePlan(true);
-      showStatus(`Vidéo prête : ${video.name}`);
-    }
-
-    async function loadShorts() {
-      const response = await apiFetch('/api/shorts');
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Impossible de charger les Shorts.');
-      shortsCount.textContent = String(data.shorts.length);
-      downloadShortsButton.hidden = data.shorts.length === 0;
-      shortsGrid.replaceChildren();
-      shortsEmpty.hidden = data.shorts.length > 0;
-      data.shorts.forEach((short) => {
-        const card = document.createElement('article');
-        card.className = 'short-card';
-        card.dataset.name = short.name;
-        card.dataset.search = short.name.toLowerCase();
-        card.dataset.size = String(short.size);
-        card.dataset.updated = String(short.updatedAt || 0);
-        const preview = document.createElement('img');
-        preview.className = 'library-thumbnail';
-        if (short.thumbnailUrl) preview.src = short.thumbnailUrl;
-        preview.alt = `Miniature de ${short.name}`;
-        preview.loading = 'lazy';
-        const title = document.createElement('strong');
-        title.textContent = short.name;
-        const meta = document.createElement('span');
-        meta.className = 'file-name';
-        meta.textContent = formatSize(short.size);
-        const download = document.createElement('a');
-        download.className = 'file-button';
-        download.href = short.url;
-        download.download = short.name;
-        download.textContent = 'Télécharger';
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'danger';
-        remove.textContent = 'Supprimer';
-        remove.addEventListener('click', () => removeVideo('short', short.name, short.name));
-        card.append(preview, title, meta, download, remove);
-        shortsGrid.append(card);
-      });
-      applyLibraryView(shortsGrid, shortsSearch, shortsSort, shortsEmpty, 'Aucun Short généré pour le moment.');
-    }
-
-    async function removeVideo(kind, id, label) {
-      if (!window.confirm(`Supprimer « ${label} » ? Cette action est définitive.`)) return;
-      const endpoint = kind === 'upload' ? `/api/uploads/${encodeURIComponent(id)}` : `/api/shorts/${encodeURIComponent(id)}`;
-      try {
-        const response = await apiFetch(endpoint, { method: 'DELETE' });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Suppression impossible.');
-        showStatus(`« ${label} » a été supprimé.`);
-        if (kind === 'upload' && selectedUploadId === id) {
-          planGeneration += 1;
-          if (activeOperation && ['analyze', 'upload'].includes(activeOperation.type)) cancelOperation(activeOperation);
-          selectedUploadId = null;
-          selectedVideoUrl = null;
-          urlInput.value = '';
-          fileInput.value = '';
-          fileName.textContent = 'Aucun fichier sélectionné';
-          invalidatePlan(true);
-        }
-        if (kind === 'upload') await loadUploads();
-        else await loadShorts();
-      } catch (error) {
-        showStatus(error.message, true);
-      }
-    }
-
-    async function generateClipMetadata(clip, button) {
-      const generation = ++metadataGeneration;
-      const retryAction = () => generateClipMetadata(clip, button);
-      clearAiRetry();
-      button.disabled = true;
-      showStatus('Génération du titre, de la description et des hashtags…');
-      try {
-        const response = await apiFetch('/api/metadata', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ excerpt: clip.text || clip.title, title: clip.title }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Génération impossible.');
-        if (generation !== metadataGeneration) return;
-        const hashtags = Array.isArray(data.hashtags) ? data.hashtags.join(' ') : data.hashtags;
-        metadataOutput.textContent = `Titre : ${data.title}\n\nDescription : ${data.description}\n\nHashtags : ${hashtags || ''}`;
-        metadataArea.hidden = false;
-        const usedAi = data.mode === 'mistral' || data.mode === 'gemini';
-        const fallbackNotice = data.notice || (!usedAi ? 'Génération locale : le texte conserve la langue de la transcription.' : '');
-        if (!usedAi && data.notice) showAiRetry('metadata', retryAction);
-        else clearAiRetry();
-        showStatus(`Métadonnées générées (${aiModeLabel(data.mode)}). ${fallbackNotice}`, !usedAi && Boolean(data.notice));
-      } catch (error) {
-        if (generation === metadataGeneration) {
-          showStatus(error.message, true);
-          showAiRetry('metadata', retryAction);
-        }
-      } finally {
-        button.disabled = false;
-      }
-    }
-
-    copyMetadataButton.addEventListener('click', async () => {
-      if (!metadataOutput.textContent) return;
-      try {
-        await navigator.clipboard.writeText(metadataOutput.textContent);
-        showStatus('Titre, description et hashtags copiés.');
-      } catch {
-        showStatus('Copie impossible. Sélectionne le texte affiché ci-dessus.', true);
-      }
-    });
-
-    batchMetadataButton.addEventListener('click', async () => {
-      if (activeOperation) return;
-      const indexes = getSelectedClipIndexes();
-      if (!indexes.length) {
-        showStatus('Sélectionne au moins un clip pour générer des métadonnées groupées.', true);
-        return;
-      }
-      const selectedClips = indexes.map((index) => currentClips[index]);
-      if (selectedClips.some((clip) => !clip?.text)) {
-        showStatus('Les métadonnées groupées nécessitent une transcription pour chaque clip sélectionné.', true);
-        return;
-      }
-      const generation = ++metadataGeneration;
-      const retryAction = () => batchMetadataButton.click();
-      clearAiRetry();
-      batchMetadataButton.disabled = true;
-      showStatus('Génération groupée des titres, descriptions et hashtags…');
-      try {
-        const response = await apiFetch('/api/metadata/batch', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ clips: selectedClips.map((clip) => ({ text: clip.text, title: clip.title })) }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Génération groupée impossible.');
-        if (generation !== metadataGeneration) return;
-        if (!Array.isArray(data.results)) throw new Error('Réponse de métadonnées groupées invalide.');
-        metadataOutput.textContent = data.results.map((result) => {
-          const clip = selectedClips[result.index];
-          const originalIndex = indexes[result.index];
-          const hashtags = Array.isArray(result.hashtags) ? result.hashtags.join(' ') : result.hashtags;
-          return `Clip ${Number(originalIndex) + 1} — ${clip ? clip.title : ''}\nTitre : ${result.title}\n\nDescription : ${result.description}\n\nHashtags : ${hashtags || ''}`;
-        }).join('\n\n');
-        metadataArea.hidden = false;
-        const usedAi = data.mode === 'mistral' || data.mode === 'gemini';
-        const fallbackNotice = data.notice || (!usedAi ? 'Génération locale : le texte conserve la langue de la transcription.' : '');
-        if (!usedAi && data.notice) showAiRetry('metadata', retryAction);
-        else clearAiRetry();
-        showStatus(`Métadonnées groupées générées (${aiModeLabel(data.mode)}). ${fallbackNotice}`, !usedAi && Boolean(data.notice));
-      } catch (error) {
-        if (generation === metadataGeneration) {
-          showStatus(error.message, true);
-          showAiRetry('metadata', retryAction);
-        }
-      } finally {
-        batchMetadataButton.disabled = false;
-        updateExportState();
-      }
-    });
-
-    function clipThumbnailUrl(clip) {
-      if (!selectedUploadId) return '';
-      return `/api/thumbnails/upload/${encodeURIComponent(selectedUploadId)}?start=${encodeURIComponent(String(clip.start))}`;
-    }
-
-    function markClipEdited(changed = true) {
-      planGeneration += 1;
-      if (changed) planDirty = true;
-      metadataGeneration += 1;
-      clearAiRetry();
+      planDirty = true;
       outputs.replaceChildren();
       approve.checked = false;
-      metadataArea.hidden = true;
-      metadataOutput.textContent = '';
       updateExportState();
+    }
+
+    function previewClip(clip) {
+      if (!selectedUploadId) return;
+      clipPreview.src = `/media/uploads/${encodeURIComponent(selectedUploadId)}`;
+      clipPreviewArea.hidden = false;
+      clipPreview.onloadedmetadata = () => {
+        clipPreview.currentTime = clip.start;
+        clipPreview.play().catch(() => {});
+      };
+      clipPreview.ontimeupdate = () => {
+        if (clipPreview.currentTime >= clip.end) {
+          clipPreview.pause();
+          clipPreview.ontimeupdate = null;
+        }
+      };
     }
 
     function renderClips() {
@@ -1194,36 +504,16 @@
         previewButton.className = 'secondary';
         previewButton.textContent = 'Aperçu';
         previewButton.addEventListener('click', () => previewClip(clip));
-        const metadataButton = document.createElement('button');
-        metadataButton.type = 'button';
-        metadataButton.className = 'secondary';
-        const hasMetadataText = Boolean(clip.text);
-        metadataButton.disabled = !hasMetadataText;
-        metadataButton.textContent = hasMetadataText ? 'Générer titre + description + #' : 'Métadonnées sans transcription';
-        if (!hasMetadataText) metadataButton.title = 'Utilise une transcription YouTube ou Whisper local pour générer des métadonnées.';
-        metadataButton.addEventListener('click', () => generateClipMetadata(clip, metadataButton));
-        const upButton = document.createElement('button');
-        upButton.type = 'button';
-        upButton.className = 'secondary clip-action';
-        upButton.dataset.action = 'up';
-        upButton.dataset.index = String(index);
-        upButton.textContent = '↑';
-        upButton.setAttribute('aria-label', `Monter le clip ${index + 1}`);
-        const downButton = document.createElement('button');
-        downButton.type = 'button';
-        downButton.className = 'secondary clip-action';
-        downButton.dataset.action = 'down';
-        downButton.dataset.index = String(index);
-        downButton.textContent = '↓';
-        downButton.setAttribute('aria-label', `Descendre le clip ${index + 1}`);
-        const deleteButton = document.createElement('button');
-        deleteButton.type = 'button';
-        deleteButton.className = 'danger clip-action';
-        deleteButton.dataset.action = 'delete';
-        deleteButton.dataset.index = String(index);
-        deleteButton.textContent = 'Supprimer';
-        deleteButton.setAttribute('aria-label', `Supprimer le clip ${index + 1}`);
-        actions.append(selectLabel, previewButton, metadataButton, upButton, downButton, deleteButton);
+        actions.append(selectLabel, previewButton);
+        [['up', 'Monter'], ['down', 'Descendre'], ['delete', 'Supprimer']].forEach(([action, text]) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = action === 'delete' ? 'danger clip-action' : 'secondary clip-action';
+          button.dataset.action = action;
+          button.dataset.index = String(index);
+          button.textContent = text;
+          actions.append(button);
+        });
         content.append(label, timeFields, actions);
         item.append(thumbnail, content);
         clipsBox.append(item);
@@ -1231,190 +521,6 @@
       updateExportState();
     }
 
-    function previewClip(clip) {
-      if (!selectedVideoUrl) {
-        showStatus('Choisis d’abord une vidéo source.', true);
-        return;
-      }
-      clipPreviewArea.hidden = false;
-      clipPreview.src = selectedVideoUrl;
-      clipPreview.onloadedmetadata = () => {
-        clipPreview.currentTime = clip.start;
-        clipPreview.play().catch(() => {});
-      };
-      clipPreview.ontimeupdate = () => {
-        if (clipPreview.currentTime >= clip.end) {
-          clipPreview.pause();
-          clipPreview.ontimeupdate = null;
-        }
-      };
-    }
-
-    const fileDrop = document.getElementById('file-drop');
-
-    async function handleVideoFile(file) {
-      if (!file) return;
-      fileInput.value = '';
-      if (activeOperation?.type === 'upload') {
-        showStatus('Attends la fin de l’import ou annule-le avant de choisir une autre vidéo.', true);
-        return;
-      }
-      if (activeOperation) cancelOperation(activeOperation);
-      clearSubtitleSelection();
-      planGeneration += 1;
-      const generation = planGeneration;
-      selectedUploadId = null;
-      selectedVideoUrl = null;
-      urlInput.value = '';
-      invalidatePlan(true);
-      fileName.textContent = `${file.name} (${formatSize(file.size)})`;
-      showStatus('Envoi de la vidéo…');
-      const operation = beginOperation('upload');
-      try {
-        const response = await apiFetch(`/api/upload?name=${encodeURIComponent(file.name)}&requestId=${encodeURIComponent(operation.requestId)}`, {
-          method: 'POST',
-          body: file,
-          signal: operation.controller.signal,
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Envoi impossible.');
-        if (activeOperation !== operation || generation !== planGeneration) return;
-        selectedUploadId = data.uploadId;
-        selectedVideoUrl = `/media/uploads/${data.uploadId}`;
-        showStatus(`Vidéo prête : ${data.name}`);
-        loadUploads().catch((error) => showStatus(error.message, true));
-      } catch (error) {
-        if (error.name !== 'AbortError') showStatus(error.message, true);
-      } finally {
-        endOperation(operation);
-      }
-    }
-
-    function clearSubtitleSelection() {
-      selectedSubtitle = null;
-      subtitleFileInput.value = '';
-      subtitleName.textContent = 'Aucun fichier de sous-titres sélectionné';
-    }
-
-    subtitleFileInput.addEventListener('change', async () => {
-      const file = subtitleFileInput.files[0];
-      if (!file) {
-        clearSubtitleSelection();
-        return;
-      }
-      if (file.size > 100000) {
-        clearSubtitleSelection();
-        showStatus('Le fichier de sous-titres est trop volumineux (100000 octets maximum).', true);
-        return;
-      }
-      try {
-        const content = await file.text();
-        if (content.length > 100000) throw new Error('Contenu de sous-titres trop volumineux.');
-        selectedSubtitle = { name: file.name, content };
-        subtitleName.textContent = file.name;
-        showStatus(`Sous-titres prêts : ${file.name}`);
-      } catch (error) {
-        clearSubtitleSelection();
-        showStatus(error.message || 'Impossible de lire les sous-titres.', true);
-      }
-    });
-
-    chooseVideoButton.addEventListener('click', () => fileInput.click());
-    fileInput.addEventListener('change', () => {
-      const file = fileInput.files[0];
-      if (file) handleVideoFile(file).catch((error) => showStatus(error.message, true));
-    });
-    ['dragenter', 'dragover'].forEach((type) => {
-      fileDrop.addEventListener(type, (event) => {
-        event.preventDefault();
-        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-        fileDrop.classList.add('dragging');
-      });
-    });
-    ['dragleave', 'drop'].forEach((type) => {
-      fileDrop.addEventListener(type, () => fileDrop.classList.remove('dragging'));
-    });
-    fileDrop.addEventListener('drop', (event) => {
-      event.preventDefault();
-      const file = event.dataTransfer?.files?.[0];
-      if (file) handleVideoFile(file).catch((error) => showStatus(error.message, true));
-    });
-
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      if (!selectedUploadId) {
-        showStatus('Choisis d’abord une vidéo source.', true);
-        return;
-      }
-      invalidatePlan(true);
-      const generation = ++planGeneration;
-      const operation = beginOperation('analyze', false);
-      showStatus('Analyse en cours…');
-      try {
-        const response = await apiFetch('/api/analyze', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            url: urlInput.value,
-            uploadId: selectedUploadId,
-            duration: Number(durationInput.value),
-            count: 3,
-            localTranscription: localTranscriptionInput.checked,
-            detectSilences: detectSilencesInput.checked,
-            subtitle: selectedSubtitle?.content || '',
-            subtitleName: selectedSubtitle?.name || '',
-          }),
-          signal: operation.controller.signal,
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Analyse impossible.');
-        if (activeOperation !== operation || generation !== planGeneration) return;
-        planId = data.planId;
-        planDirty = false;
-        if (data.retryable) showAiRetry('analysis');
-        else clearAiRetry();
-        showStatus(`Analyse ${aiModeLabel(data.mode)} : ${data.clips.length} moments proposés. ${data.notice || ''}`);
-        currentClips = data.clips.map((clip) => ({ ...clip }));
-        planDuration = Number(data.duration) || Math.max(0, ...currentClips.map((clip) => Number(clip.end) || 0));
-        clipsBox.replaceChildren();
-        metadataArea.hidden = true;
-        metadataOutput.textContent = '';
-        renderClips();
-        approve.checked = false;
-        approveLabel.hidden = false;
-        exportArea.hidden = false;
-        updateExportState();
-        loadPlans().catch(() => {});
-      } catch (error) {
-        if (error.name !== 'AbortError') {
-          showStatus(error.message, true);
-          showAiRetry('analysis');
-        }
-      } finally {
-        endOperation(operation);
-      }
-    });
-
-    savePlanButton.addEventListener('click', async () => {
-      if (!planId || !planDirty || activeOperation) return;
-      savePlanButton.disabled = true;
-      try {
-        await saveCurrentPlan();
-      } catch (error) {
-        showStatus(error.message, true);
-      } finally {
-        updateExportState();
-      }
-    });
-    refreshPlansButton.addEventListener('click', () => loadPlans().catch((error) => showStatus(error.message, true)));
-
-    selectAllClipsButton.addEventListener('click', () => {
-      if (activeOperation?.type === 'export') return;
-      planGeneration += 1;
-      outputs.replaceChildren();
-      clipsBox.querySelectorAll('.clip-select').forEach((input) => { input.checked = true; });
-      updateExportState();
-    });
     clipsBox.addEventListener('click', (event) => {
       const button = event.target.closest?.('button[data-action]');
       if (!button || activeOperation?.type === 'export') return;
@@ -1427,8 +533,8 @@
       else return;
       markClipEdited();
       renderClips();
-      showStatus('Clip mis à jour. Vérifie de nouveau les moments avant l’export.');
     });
+
     clipsBox.addEventListener('change', (event) => {
       if (activeOperation?.type === 'export') return;
       if (event.target.matches('.clip-select')) {
@@ -1442,103 +548,369 @@
       const field = event.target.dataset.field;
       const clip = currentClips[index];
       const value = event.target.value.trim() === '' ? Number.NaN : Number(event.target.value);
-      markClipEdited(false);
       if (!clip || !['start', 'end'].includes(field) || !Number.isFinite(value) || value < 0) {
-        showStatus('Les temps des clips doivent être des nombres positifs.', true);
+        showStatus('Les temps des clips doivent être positifs.', true);
         renderClips();
         return;
       }
       const start = field === 'start' ? value : clip.start;
       const end = field === 'end' ? value : clip.end;
       if (end - start < 1 || end - start > 95 || (planDuration > 0 && end > planDuration)) {
-        showStatus('Bornes invalides : la fin doit suivre le début, avec une durée de 1 à 95 secondes.', true);
+        showStatus('La fin doit suivre le début, avec une durée de 1 à 95 secondes.', true);
         renderClips();
         return;
       }
       clip[field] = value;
-      planDirty = true;
-      updateExportState();
+      markClipEdited();
       const item = clipsBox.children[index];
       const label = item?.querySelector('.clip-label');
       if (label) label.textContent = `${formatTime(clip.start)} → ${formatTime(clip.end)} | ${clip.title}`;
       const thumbnail = item?.querySelector('.clip-thumbnail');
       if (thumbnail) thumbnail.src = clipThumbnailUrl(clip);
     });
-    approve.addEventListener('change', () => {
+
+    approve.addEventListener('change', updateExportState);
+    selectAllClipsButton.addEventListener('click', () => {
+      if (activeOperation?.type === 'export') return;
+      clipsBox.querySelectorAll('.clip-select').forEach((input) => { input.checked = true; });
       updateExportState();
     });
-    urlInput.addEventListener('input', () => {
-      if (activeOperation?.type === 'upload') {
-        showStatus('Attends la fin de l’import avant de modifier le lien YouTube.', true);
-        return;
-      }
-      planGeneration += 1;
-      if (activeOperation && activeOperation.type !== 'upload') cancelOperation(activeOperation);
-      invalidatePlan();
-    });
-    durationInput.addEventListener('input', () => {
-      if (activeOperation?.type === 'upload') {
-        showStatus('Attends la fin de l’import avant de modifier la durée.', true);
-        return;
-      }
-      planGeneration += 1;
-      if (activeOperation && activeOperation.type !== 'upload') cancelOperation(activeOperation);
-      invalidatePlan();
-    });
 
-    async function exportSubtitles(format) {
-      const clipIndexes = getSelectedClipIndexes();
-      if (!planId || !clipIndexes.length) {
-        showStatus('Sélectionne au moins un clip et ouvre un plan avant d’exporter les sous-titres.', true);
-        return;
-      }
-      const buttons = [exportSrtButton, exportVttButton];
-      buttons.forEach((button) => { button.disabled = true; });
+    async function handleVideoFile(file) {
+      if (!file || activeOperation) return;
+      fileInput.value = '';
+      planGeneration += 1;
+      selectedUploadId = null;
+      urlInput.value = '';
+      invalidatePlan(true);
+      fileName.textContent = `${file.name} (${formatSize(file.size)})`;
+      showStatus('Envoi de la vidéo…');
+      const operation = beginOperation('upload');
+      if (!operation) return;
       try {
-        const response = await apiFetch('/api/subtitles/export', {
+        const response = await apiFetch(`/api/upload?name=${encodeURIComponent(file.name)}&requestId=${encodeURIComponent(operation.requestId)}`, {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ planId, clipIndexes, clips: currentClips, format }),
+          body: file,
+          signal: operation.controller.signal,
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Export des sous-titres impossible.');
-        data.files.forEach((file) => {
-          const blob = new Blob([file.content], { type: format === 'vtt' ? 'text/vtt' : 'application/x-subrip' });
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = file.name;
-          document.body.append(link);
-          link.click();
-          link.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-        });
-        showStatus(`${data.files.length} fichier(s) ${format.toUpperCase()} téléchargé(s).`);
+        if (!response.ok) throw new Error(data.error || 'Envoi impossible.');
+        selectedUploadId = data.uploadId;
+        fileName.textContent = data.name;
+        showStatus(`Vidéo prête : ${data.name}`);
+        loadUploads().catch(() => {});
       } catch (error) {
-        showStatus(error.message, true);
+        if (error.name !== 'AbortError') showStatus(error.message, true);
       } finally {
-        updateExportState();
+        endOperation(operation);
       }
     }
 
-    exportSrtButton.addEventListener('click', () => exportSubtitles('srt'));
-    exportVttButton.addEventListener('click', () => exportSubtitles('vtt'));
+    chooseVideoButton.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) handleVideoFile(fileInput.files[0]).catch((error) => showStatus(error.message, true));
+    });
+    ['dragenter', 'dragover'].forEach((type) => fileDrop.addEventListener(type, (event) => {
+      event.preventDefault();
+      fileDrop.classList.add('dragging');
+    }));
+    ['dragleave', 'drop'].forEach((type) => fileDrop.addEventListener(type, () => fileDrop.classList.remove('dragging')));
+    fileDrop.addEventListener('drop', (event) => {
+      event.preventDefault();
+      const file = event.dataTransfer?.files?.[0];
+      if (file) handleVideoFile(file).catch((error) => showStatus(error.message, true));
+    });
+
+    function clearSubtitleSelection() {
+      selectedSubtitle = null;
+      subtitleFileInput.value = '';
+      subtitleName.textContent = 'Aucun fichier sélectionné';
+    }
+
+    subtitleFileInput.addEventListener('change', async () => {
+      const file = subtitleFileInput.files[0];
+      if (!file) {
+        clearSubtitleSelection();
+        return;
+      }
+      if (file.size > 100000) {
+        clearSubtitleSelection();
+        showStatus('Le fichier de sous-titres est trop volumineux.', true);
+        return;
+      }
+      try {
+        const content = await file.text();
+        if (content.length > 100000) throw new Error('Contenu de sous-titres trop volumineux.');
+        selectedSubtitle = { name: file.name, content };
+        subtitleName.textContent = file.name;
+      } catch (error) {
+        clearSubtitleSelection();
+        showStatus(error.message, true);
+      }
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!selectedUploadId) {
+        showStatus('Choisis d’abord une vidéo source.', true);
+        return;
+      }
+      if (!geminiConfigured) {
+        document.getElementById('gemini-settings').open = true;
+        setGeminiStatus('Enregistre ta clé API Gemini avant de lancer l’analyse.', true);
+        showStatus('Une clé Gemini est nécessaire pour l’analyse cloud.', true);
+        return;
+      }
+      invalidatePlan(true);
+      const generation = ++planGeneration;
+      const operation = beginOperation('analyze');
+      if (!operation) return;
+      showStatus('Analyse Gemini cloud en cours… 60 secondes maximum.');
+      try {
+        const response = await apiFetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            url: urlInput.value,
+            uploadId: selectedUploadId,
+            duration: Number(durationInput.value),
+            count: 3,
+            subtitle: selectedSubtitle?.content || '',
+            subtitleName: selectedSubtitle?.name || '',
+          }),
+          signal: operation.controller.signal,
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Analyse impossible.');
+        if (activeOperation !== operation || generation !== planGeneration) return;
+        planId = data.planId;
+        planDirty = false;
+        currentClips = data.clips.map((clip) => ({ ...clip }));
+        planDuration = Number(data.duration) || Math.max(0, ...currentClips.map((clip) => Number(clip.end) || 0));
+        renderClips();
+        approve.checked = false;
+        approveLabel.hidden = false;
+        exportArea.hidden = false;
+        retryAiButton.hidden = true;
+        showStatus(`Analyse Gemini terminée : ${data.clips.length} moments proposés. ${data.notice || ''}`);
+        loadPlans().catch(() => {});
+      } catch (error) {
+        if (error.name !== 'AbortError') {
+          showStatus(error.message, true);
+          retryAiButton.hidden = false;
+        }
+      } finally {
+        endOperation(operation);
+      }
+    });
+
+    retryAiButton.addEventListener('click', () => {
+      if (!activeOperation) form.requestSubmit();
+    });
+
+    async function saveCurrentPlan() {
+      if (!planId || !planDirty) return;
+      const response = await apiFetch(`/api/plans/${encodeURIComponent(planId)}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ clips: currentClips }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Enregistrement impossible.');
+      planDirty = false;
+      updateExportState();
+      showStatus('Plan enregistré.');
+      await loadPlans().catch(() => {});
+    }
+
+    savePlanButton.addEventListener('click', async () => {
+      try {
+        await saveCurrentPlan();
+      } catch (error) {
+        showStatus(error.message, true);
+      }
+    });
+
+    async function loadPlans() {
+      const response = await apiFetch('/api/plans');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Impossible de charger les plans.');
+      plansCount.textContent = String(data.plans.length);
+      plansGrid.replaceChildren();
+      plansEmpty.hidden = data.plans.length > 0;
+      data.plans.forEach((plan) => {
+        const card = document.createElement('article');
+        card.className = 'plan-card';
+        const info = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = plan.name;
+        const meta = document.createElement('span');
+        meta.className = 'file-name';
+        meta.textContent = `${plan.clipCount} clip(s) · ${new Date(plan.updatedAt).toLocaleString()}`;
+        info.append(title, meta);
+        const actions = document.createElement('div');
+        actions.className = 'plan-card-actions';
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'secondary';
+        open.textContent = 'Ouvrir';
+        open.addEventListener('click', () => openPlan(plan.id).catch((error) => showStatus(error.message, true)));
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'danger';
+        remove.textContent = 'Supprimer';
+        remove.addEventListener('click', () => removePlan(plan.id, plan.name));
+        actions.append(open, remove);
+        card.append(info, actions);
+        plansGrid.append(card);
+      });
+    }
+
+    async function openPlan(id) {
+      if (activeOperation) return;
+      const response = await apiFetch(`/api/plans/${encodeURIComponent(id)}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Impossible d’ouvrir le plan.');
+      const plan = data.plan;
+      invalidatePlan(true);
+      selectedUploadId = plan.uploadId;
+      urlInput.value = '';
+      fileInput.value = '';
+      fileName.textContent = plan.name || 'Vidéo importée';
+      planId = plan.id;
+      currentClips = plan.clips.map((clip) => ({ ...clip }));
+      planDuration = Number(plan.duration) || Math.max(0, ...currentClips.map((clip) => Number(clip.end) || 0));
+      planDirty = false;
+      renderClips();
+      approveLabel.hidden = false;
+      exportArea.hidden = false;
+      showStatus(`Plan ouvert : ${plan.name}`);
+    }
+
+    async function removePlan(id, name) {
+      if (!window.confirm(`Supprimer le plan « ${name} » ?`)) return;
+      try {
+        const response = await apiFetch(`/api/plans/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Suppression impossible.');
+        if (planId === id) invalidatePlan(true);
+        await loadPlans();
+      } catch (error) {
+        showStatus(error.message, true);
+      }
+    }
+
+    async function loadUploads() {
+      const response = await apiFetch('/api/uploads');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Impossible de charger les vidéos.');
+      uploadsCount.textContent = String(data.videos.length);
+      uploadsGrid.replaceChildren();
+      uploadsEmpty.hidden = data.videos.length > 0;
+      data.videos.forEach((video) => {
+        const card = document.createElement('article');
+        card.className = 'short-card';
+        const preview = document.createElement('img');
+        preview.className = 'library-thumbnail';
+        if (video.thumbnailUrl) preview.src = video.thumbnailUrl;
+        preview.alt = `Miniature de ${video.name}`;
+        preview.loading = 'lazy';
+        const title = document.createElement('strong');
+        title.textContent = video.name;
+        const meta = document.createElement('span');
+        meta.className = 'file-name';
+        meta.textContent = formatSize(video.size);
+        const use = document.createElement('button');
+        use.type = 'button';
+        use.className = 'secondary';
+        use.textContent = 'Utiliser';
+        use.addEventListener('click', () => {
+          if (activeOperation) return;
+          selectedUploadId = video.id;
+          urlInput.value = '';
+          fileInput.value = '';
+          fileName.textContent = video.name;
+          invalidatePlan(true);
+          showStatus(`Vidéo prête : ${video.name}`);
+        });
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'danger';
+        remove.textContent = 'Supprimer';
+        remove.addEventListener('click', () => removeVideo('upload', video.id, video.name));
+        card.append(preview, title, meta, use, remove);
+        uploadsGrid.append(card);
+      });
+    }
+
+    async function loadShorts() {
+      const response = await apiFetch('/api/shorts');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Impossible de charger les Shorts.');
+      shortsCount.textContent = String(data.shorts.length);
+      downloadShortsButton.hidden = data.shorts.length === 0;
+      shortsGrid.replaceChildren();
+      shortsEmpty.hidden = data.shorts.length > 0;
+      data.shorts.forEach((short) => {
+        const card = document.createElement('article');
+        card.className = 'short-card';
+        const preview = document.createElement('img');
+        preview.className = 'library-thumbnail';
+        if (short.thumbnailUrl) preview.src = short.thumbnailUrl;
+        preview.alt = `Miniature de ${short.name}`;
+        preview.loading = 'lazy';
+        const title = document.createElement('strong');
+        title.textContent = short.name;
+        const meta = document.createElement('span');
+        meta.className = 'file-name';
+        meta.textContent = formatSize(short.size);
+        const download = document.createElement('a');
+        download.className = 'file-button';
+        download.href = short.url;
+        download.download = short.name;
+        download.textContent = 'Télécharger';
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'danger';
+        remove.textContent = 'Supprimer';
+        remove.addEventListener('click', () => removeVideo('short', short.name, short.name));
+        card.append(preview, title, meta, download, remove);
+        shortsGrid.append(card);
+      });
+    }
+
+    async function removeVideo(kind, id, label) {
+      if (!window.confirm(`Supprimer « ${label} » ?`)) return;
+      const endpoint = kind === 'upload' ? `/api/uploads/${encodeURIComponent(id)}` : `/api/shorts/${encodeURIComponent(id)}`;
+      try {
+        const response = await apiFetch(endpoint, { method: 'DELETE' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Suppression impossible.');
+        if (kind === 'upload' && selectedUploadId === id) {
+          selectedUploadId = null;
+          fileName.textContent = 'Aucun fichier sélectionné';
+          invalidatePlan(true);
+        }
+        if (kind === 'upload') await loadUploads();
+        else await loadShorts();
+      } catch (error) {
+        showStatus(error.message, true);
+      }
+    }
 
     async function pollExportProgress(operation) {
       if (activeOperation !== operation || operation.controller.signal.aborted) return;
       try {
         const response = await fetch(`/api/export/status?requestId=${encodeURIComponent(operation.requestId)}`);
         const data = await response.json();
-        if (response.ok && activeOperation === operation && !operation.controller.signal.aborted) {
+        if (response.ok && activeOperation === operation) {
           const progress = data.progress;
           operationProgress.max = Math.max(1, Number(progress.total) || 1);
           operationProgress.value = Number(progress.completed) || 0;
           operationLabel.textContent = `Export : ${Number(progress.completed) || 0}/${Number(progress.total) || 0} clip(s)`;
         }
       } catch {}
-      if (activeOperation === operation && !operation.controller.signal.aborted) {
-        operation.pollTimer = setTimeout(() => pollExportProgress(operation), 500);
-      }
+      if (activeOperation === operation && !operation.controller.signal.aborted) operation.pollTimer = setTimeout(() => pollExportProgress(operation), 500);
     }
 
     exportButton.addEventListener('click', async () => {
@@ -1554,8 +926,9 @@
       }
       const generation = planGeneration;
       const operation = beginOperation('export');
+      if (!operation) return;
       pollExportProgress(operation);
-      showStatus('Export en cours… cela peut prendre quelques minutes.');
+      showStatus('Export en cours…');
       try {
         const response = await apiFetch('/api/export', {
           method: 'POST',
@@ -1575,8 +948,8 @@
           link.textContent = output.name;
           outputs.append(link);
         });
-        showStatus('Export terminé. Retrouve-les dans la catégorie « Mes Shorts générés ».');
-        await loadShorts();
+        showStatus('Export terminé.');
+        await Promise.allSettled([loadShorts(), loadPlans()]);
       } catch (error) {
         if (error.name !== 'AbortError') showStatus(error.message, true);
       } finally {
@@ -1586,9 +959,7 @@
     });
 
     cancelOperationButton.addEventListener('click', () => {
-      if (!activeOperation) return;
-      showStatus('Annulation de l’opération…');
-      cancelOperation(activeOperation);
+      if (activeOperation) cancelOperation(activeOperation);
     });
 
     downloadShortsButton.addEventListener('click', async () => {
@@ -1608,7 +979,6 @@
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showStatus('Archive ZIP téléchargée.');
       } catch (error) {
         showStatus(error.message, true);
       } finally {
@@ -1617,80 +987,13 @@
     });
 
     refreshButton.addEventListener('click', () => loadShorts().catch((error) => showStatus(error.message, true)));
+    refreshPlansButton.addEventListener('click', () => loadPlans().catch((error) => showStatus(error.message, true)));
     refreshUploadsButton.addEventListener('click', () => loadUploads().catch((error) => showStatus(error.message, true)));
-    shortsSearch.addEventListener('input', () => applyLibraryView(shortsGrid, shortsSearch, shortsSort, shortsEmpty, 'Aucun Short généré pour le moment.'));
-    shortsSort.addEventListener('change', () => applyLibraryView(shortsGrid, shortsSearch, shortsSort, shortsEmpty, 'Aucun Short généré pour le moment.'));
-    uploadsSearch.addEventListener('input', () => applyLibraryView(uploadsGrid, uploadsSearch, uploadsSort, uploadsEmpty, 'Aucune vidéo importée pour le moment.'));
-    uploadsSort.addEventListener('change', () => applyLibraryView(uploadsGrid, uploadsSearch, uploadsSort, uploadsEmpty, 'Aucune vidéo importée pour le moment.'));
 
-    const librarySections = document.querySelectorAll('.library-section');
-    librarySections.forEach((section) => {
-      section.addEventListener('toggle', () => {
-        if (!section.open) return;
-        librarySections.forEach((other) => {
-          if (other !== section) other.open = false;
-        });
-      });
-    });
-
-    deleteOriginalButton.addEventListener('click', async () => {
-      if (typeof window.showDirectoryPicker !== 'function') {
-        showStatus('La suppression du fichier original nécessite Chrome ou Edge. Tu peux aussi supprimer manuellement le fichier sur ton PC.', true);
-        return;
-      }
-      deleteOriginalButton.disabled = true;
-      try {
-        originalDirectoryHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-        confirmDeleteOriginalButton.textContent = 'Confirmer la suppression';
-        confirmDeleteOriginalButton.hidden = false;
-        showStatus('Dossier sélectionné. Indique le nom exact du fichier vidéo à effacer.');
-      } catch (error) {
-        if (error.name !== 'AbortError') showStatus(error.message || 'Sélection du dossier impossible.', true);
-      } finally {
-        deleteOriginalButton.disabled = false;
-      }
-    });
-
-    confirmDeleteOriginalButton.addEventListener('click', async () => {
-      if (!originalDirectoryHandle) return;
-      const name = originalFileNameInput.value.trim();
-      if (!name || name === '.' || name === '..' || name.includes('/') || name.includes('\\')) {
-        showStatus('Indique un nom de fichier exact, sans dossier.', true);
-        return;
-      }
-      if (!/\.(mp4|mov|mkv|webm|avi|m4v)$/i.test(name)) {
-        showStatus('Le fichier original doit avoir une extension vidéo reconnue.', true);
-        return;
-      }
-      if (typeof originalDirectoryHandle.removeEntry !== 'function') {
-        showStatus('Ce navigateur ne permet pas de supprimer le fichier original.', true);
-        return;
-      }
-      confirmDeleteOriginalButton.disabled = true;
-      deleteOriginalButton.disabled = true;
-      try {
-        if (typeof originalDirectoryHandle.requestPermission === 'function') {
-          const permission = await originalDirectoryHandle.requestPermission({ mode: 'readwrite' });
-          if (permission !== 'granted') throw new Error('Autorisation refusée pour modifier le dossier.');
-        }
-        await originalDirectoryHandle.removeEntry(name);
-        originalDirectoryHandle = null;
-        originalFileNameInput.value = '';
-        confirmDeleteOriginalButton.hidden = true;
-        showStatus(`Le fichier original « ${name} » a été supprimé.`);
-      } catch (error) {
-        const message = error.name === 'NotFoundError' ? 'Fichier introuvable dans le dossier sélectionné.' : error.message;
-        showStatus(message || 'Suppression du fichier original impossible.', true);
-      } finally {
-        confirmDeleteOriginalButton.disabled = false;
-        deleteOriginalButton.disabled = false;
-      }
-    });
-
+    loadGeminiSettings().catch((error) => setGeminiStatus(error.message, true));
     loadShorts().catch((error) => showStatus(error.message, true));
     loadUploads().catch((error) => showStatus(error.message, true));
     loadPlans().catch((error) => showStatus(error.message, true));
-    loadMistralSettings().catch((error) => showStatus(error.message, true));
   </script>
 </body>
 </html>
