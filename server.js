@@ -4,12 +4,12 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { analyzeVideo } from './lib/analyze.js';
-import { exportClips } from './lib/export.js';
+import { exportClips, resolveBurnOptions, resolveExportOptions } from './lib/export.js';
 import { saveUpload, listUploads, deleteUpload, resolveUpload } from './lib/upload.js';
 import { listShorts, serveShort, deleteShort, createShortsZip, resolveShort } from './lib/shorts.js';
 import { generateVideoMetadata, generateVideoMetadataBatch } from './lib/metadata.js';
 import { loadSettings, updateMistralApiKey, updateGeminiApiKey, setAiProvider, setAiModel, getWhisperSettings, setWhisperSettings } from './lib/settings.js';
-import { getAiProvider, getAiModel, hasAiKey, testAiConnection } from './lib/ai.js';
+import { getAiProvider, getAiModel, hasAiKey, testGeminiConnection, geminiCloudError, getAutomaticGeminiModel } from './lib/ai.js';
 import { normalizePlanClips } from './lib/clips.js';
 import { createVideoThumbnail } from './lib/thumbnails.js';
 import { createPlan as createStoredPlan, getPlan as getStoredPlan, listPlans as listStoredPlans, planSummary, updatePlan as updateStoredPlan, deletePlan as deleteStoredPlan, deletePlansForUpload } from './lib/plans.js';
@@ -108,12 +108,31 @@ async function readBinary(req, maxBytes = 50 * 1024 * 1024) {
   return Buffer.concat(chunks);
 }
 
+async function withCloudTimeout(operation, timeoutMs, subject) {
+  const controller = new AbortController();
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      const error = httpError(504, `Délai maximal atteint pour ${subject} (${Math.max(1, Math.round(timeoutMs / 1000))} s). Réessaie.`);
+      error.publicMessage = error.message;
+      error.expected = true;
+      reject(error);
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([Promise.resolve().then(() => operation(controller.signal)), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function createServer({
   analyze = analyzeVideo,
   exportVideo = exportClips,
   generateMetadata = generateVideoMetadata,
   generateMetadataBatch = generateVideoMetadataBatch,
-  testConnection = testAiConnection,
+  testConnection = testGeminiConnection,
   createThumbnail = createVideoThumbnail,
   updateSettings = updateMistralApiKey,
   updateGeminiSettings = updateGeminiApiKey,
@@ -126,6 +145,8 @@ export function createServer({
   historyPath = path.join(path.dirname(shortsDir), 'tmp', 'history.json'),
   cachePath = path.join(path.dirname(plansDir), 'analysis-cache.json'),
   settingsPath = defaultSettingsPath,
+  analysisTimeoutMs = 60000,
+  connectionTimeoutMs = 30000,
   validateVideo,
   maxUploadBytes = Number(process.env.MAX_UPLOAD_GB) > 0 ? Number(process.env.MAX_UPLOAD_GB) * 1024 ** 3 : 4 * 1024 ** 3,
   maxUploads = Number(process.env.MAX_UPLOADS) > 0 ? Number(process.env.MAX_UPLOADS) : 20,
@@ -320,6 +341,8 @@ export function createServer({
         sendJson(res, 200, {
           mistralConfigured: Boolean(process.env.MISTRAL_API_KEY),
           geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+          geminiOnly: true,
+          automaticGeminiModel: getAutomaticGeminiModel(),
           aiProvider: getAiProvider(),
           aiModel: getAiModel(),
           models: {
@@ -342,32 +365,30 @@ export function createServer({
       }
       if (req.method === 'POST' && url.pathname === '/api/settings/test') {
         const body = await readJson(req);
-        const requestedProvider = body.provider === undefined ? getAiProvider() : body.provider;
-        if (!['mistral', 'gemini'].includes(requestedProvider)) throw httpError(400, 'Fournisseur IA invalide.');
-        const requestedModel = body.model === undefined ? undefined : String(body.model).trim();
+        const requestedProvider = body.provider === undefined ? 'gemini' : body.provider;
+        if (requestedProvider !== 'gemini') throw httpError(400, 'Le site utilise uniquement Gemini cloud.');
+        const requestedModel = body.model === undefined || body.model === '' ? undefined : String(body.model).trim();
         if (requestedModel !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(requestedModel)) {
-          throw httpError(400, 'Nom de modèle IA invalide.');
+          throw httpError(400, 'Nom de modèle Gemini invalide.');
         }
-        const otherProvider = requestedProvider === 'gemini' ? 'mistral' : 'gemini';
-        const candidates = [requestedProvider, otherProvider].filter((provider) => hasAiKey(provider));
-        if (!candidates.length) throw httpError(400, `Clé API ${requestedProvider === 'gemini' ? 'Gemini' : 'Mistral'} absente.`);
-        let firstError = null;
-        for (const provider of candidates) {
-          try {
-            const result = await testConnection({ provider, model: provider === requestedProvider ? requestedModel : undefined });
-            if (provider !== getAiProvider()) await setProvider(settingsPath, provider);
-            sendJson(res, 200, {
-              ok: true,
-              provider,
-              model: result?.model || getAiModel(provider),
-              fallback: provider !== requestedProvider,
-            });
-            return;
-          } catch (error) {
-            if (!firstError) firstError = error;
-          }
+        if (!hasAiKey('gemini')) throw httpError(401, 'Clé API Gemini absente. Enregistre-la puis réessaie.');
+        try {
+          const result = await withCloudTimeout((signal) => testConnection({
+            provider: 'gemini',
+            model: requestedModel,
+            automaticModel: !requestedModel,
+            signal,
+          }), Number.isFinite(Number(connectionTimeoutMs)) && Number(connectionTimeoutMs) > 0 ? Number(connectionTimeoutMs) : 30000, 'test de connexion Gemini');
+          sendJson(res, 200, {
+            ok: true,
+            provider: 'gemini',
+            model: result?.model || getAutomaticGeminiModel(),
+            message: 'Connexion Gemini réussie.',
+          });
+        } catch (error) {
+          throw geminiCloudError(error);
         }
-        throw firstError || httpError(502, 'Test de connexion IA impossible.');
+        return;
       }
       if (req.method === 'POST' && url.pathname === '/api/settings/mistral') {
         const body = await readJson(req);
@@ -504,14 +525,16 @@ export function createServer({
           count: body.count,
           localTranscription: body.localTranscription === true,
           detectSilences: body.detectSilences === true,
+          detectScenes: body.detectScenes === true,
           subtitle: body.subtitle || '',
         });
         const offline = body.offline === true;
-        let result = await getCachedAnalysis(cachePath, cacheKey);
+        const cachedResult = await getCachedAnalysis(cachePath, cacheKey);
+        let result = cachedResult && (cachedResult.mode === 'gemini' || cachedResult.plan?.mode === 'gemini') ? cachedResult : null;
         const cached = Boolean(result);
         if (!result && offline) throw httpError(404, 'Analyse absente du cache hors-ligne. Lance d’abord une analyse en ligne.');
         if (!result) {
-          result = await analyze({
+          result = await withCloudTimeout((signal) => analyze({
             url: body.url,
             video: upload.path,
             uploadId: upload.id,
@@ -519,17 +542,20 @@ export function createServer({
             count: body.count,
             localTranscription: body.localTranscription === true,
             detectSilences: body.detectSilences === true,
+            detectScenes: body.detectScenes === true,
             subtitle: body.subtitle || '',
             subtitleName: typeof body.subtitleName === 'string' ? body.subtitleName.slice(0, 200) : '',
-          });
+            cloudOnly: true,
+            signal,
+          }), Number.isFinite(Number(analysisTimeoutMs)) && Number(analysisTimeoutMs) > 0 ? Number(analysisTimeoutMs) : 60000, 'analyse cloud');
           if (!result.plan || !Array.isArray(result.plan.clips)) throw httpError(502, 'Réponse d’analyse invalide.');
-          if (!result.retryable) await cacheAnalysis(cachePath, cacheKey, result).catch(() => {});
+          if (!result.retryable && result.mode === 'gemini') await cacheAnalysis(cachePath, cacheKey, result).catch(() => {});
         }
         if (!result.plan || !Array.isArray(result.plan.clips)) throw httpError(502, 'Réponse d’analyse invalide.');
         await resolveUpload(uploadDir, upload.id);
         const savedPlan = await createStoredPlan(plansDir, { plan: result.plan, uploadId: upload.id, name: upload.name });
         const planId = savedPlan.id;
-        const notice = cached ? `${result.notice ? `${result.notice} ` : ''}Analyse récupérée du cache local.` : result.notice;
+        const notice = cached ? `${result.notice ? `${result.notice} ` : ''}Analyse Gemini récupérée du cache local.` : result.notice;
         sendJson(res, 200, {
           planId,
           mode: result.mode,
@@ -556,7 +582,7 @@ export function createServer({
             fallbackTitle: typeof clip?.title === 'string' ? clip.title.slice(0, 200) : '',
           };
         });
-        const result = await generateMetadataBatch({ clips });
+        const result = await generateMetadataBatch({ clips, cloudOnly: true });
         sendJson(res, 200, result);
         return;
       }
@@ -568,6 +594,7 @@ export function createServer({
         const result = await generateMetadata({
           excerpt,
           fallbackTitle: typeof body.title === 'string' ? body.title.slice(0, 200) : '',
+          cloudOnly: true,
         });
         sendJson(res, 200, result);
         return;
@@ -595,6 +622,8 @@ export function createServer({
         const body = await readJson(req);
         if (body.approve !== true) throw httpError(400, 'Validation requise avant export.');
         if (body.plan || body.video) throw httpError(400, 'Utilise planId, sans plan ni chemin fourni par le navigateur.');
+        resolveExportOptions(body.quality || '720', body.format || '9:16');
+        if (body.burnSubtitles === true) resolveBurnOptions({ fontName: body.fontName, fontSize: body.fontSize });
         const requestId = typeof body.requestId === 'string' ? body.requestId : '';
         if (!/^[\w-]{1,80}$/.test(requestId)) throw httpError(400, 'Identifiant de requête d’export invalide.');
         if (cancelledExports.has(requestId)) {
@@ -637,6 +666,10 @@ export function createServer({
             video: upload.path,
             outDir: shortsDir,
             quality: body.quality || '720',
+            format: body.format || '9:16',
+            burnSubtitles: body.burnSubtitles === true,
+            fontName: body.fontName,
+            fontSize: body.fontSize,
             signal: controller.signal,
             onProgress: (progress) => {
               exportProgress.set(requestId, { ...progress, requestId, status: 'running' });
@@ -699,7 +732,7 @@ export function createServer({
       sendJson(res, 404, { error: 'Not found' });
     } catch (error) {
       const { statusCode, message } = publicError(error);
-      if (statusCode >= 500) console.error(error);
+      if (statusCode >= 500 && !error?.expected) console.error(error);
       if (res.destroyed) return;
       if (!res.headersSent) sendJson(res, statusCode, { error: message });
       else if (!res.writableEnded) res.end();

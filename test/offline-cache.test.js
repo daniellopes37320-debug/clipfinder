@@ -20,7 +20,7 @@ test('le cache évite les analyses répétées et le mode offline refuse les mis
     settingsPath: path.join(tempDir, 'settings.json'),
     analyze: async () => {
       calls += 1;
-      return { plan: { duration: 120, clips }, mode: 'local', clips, notice: '', retryable: false };
+      return { plan: { duration: 120, mode: 'gemini', clips }, mode: 'gemini', clips, notice: '', retryable: false };
     },
   });
   try {
