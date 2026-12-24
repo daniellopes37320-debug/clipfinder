@@ -4,7 +4,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { analyzeVideo } from './lib/analyze.js';
-import { exportClips } from './lib/export.js';
+import { exportClips, resolveBurnOptions, resolveExportOptions } from './lib/export.js';
 import { saveUpload, listUploads, deleteUpload, resolveUpload } from './lib/upload.js';
 import { listShorts, serveShort, deleteShort, createShortsZip, resolveShort } from './lib/shorts.js';
 import { generateVideoMetadata, generateVideoMetadataBatch } from './lib/metadata.js';
@@ -440,6 +440,7 @@ export function createServer({
           count: body.count,
           localTranscription: body.localTranscription === true,
           detectSilences: body.detectSilences === true,
+          detectScenes: body.detectScenes === true,
           subtitle: body.subtitle || '',
           subtitleName: typeof body.subtitleName === 'string' ? body.subtitleName.slice(0, 200) : '',
           cloudOnly: true,
@@ -514,6 +515,8 @@ export function createServer({
         const body = await readJson(req);
         if (body.approve !== true) throw httpError(400, 'Validation requise avant export.');
         if (body.plan || body.video) throw httpError(400, 'Utilise planId, sans plan ni chemin fourni par le navigateur.');
+        resolveExportOptions(body.quality || '720', body.format || '9:16');
+        if (body.burnSubtitles === true) resolveBurnOptions({ fontName: body.fontName, fontSize: body.fontSize });
         const requestId = typeof body.requestId === 'string' ? body.requestId : '';
         if (!/^[\w-]{1,80}$/.test(requestId)) throw httpError(400, 'Identifiant de requête d’export invalide.');
         if (cancelledExports.has(requestId)) {
@@ -555,6 +558,10 @@ export function createServer({
             video: upload.path,
             outDir: shortsDir,
             quality: body.quality || '720',
+            format: body.format || '9:16',
+            burnSubtitles: body.burnSubtitles === true,
+            fontName: body.fontName,
+            fontSize: body.fontSize,
             signal: controller.signal,
             onProgress: (progress) => {
               exportProgress.set(requestId, { ...progress, requestId, status: 'running' });

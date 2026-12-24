@@ -46,7 +46,9 @@ Modifie les temps, réorganise ou supprime les clips, puis coche les clips à ex
 
 La bibliothèque conserve **Mes Shorts générés**, **Mes vidéos importées** et les plans. Les Shorts peuvent être téléchargés individuellement ou dans une archive ZIP. Les exports sont stockés dans `shorts/`.
 
-Linterface est volontairement courte : Mistral, Whisper, la sélection manuelle du modèle et les anciennes options avancées ont été retirés de la page.
+Les options avancées repliées permettent d’importer plusieurs vidéos séquentiellement, d’affiner les coupes avec la détection de scènes FFmpeg, de modifier les métadonnées d’un clip et d’exporter en `9:16`, `1:1` ou `16:9`. L’option **Sous-titres incrustés** utilise `libass` avec la police et la taille choisies. Le CLI accepte les options correspondantes `--detect-scenes`, `--format`, `--burn-subtitles`, `--subtitle-font` et `--subtitle-size`.
+
+Linterface reste courte : Mistral, Whisper et la sélection manuelle du modèle sont retirés de la page ; les options techniques restent repliées.
 
 ## Sous-titres SRT/VTT
 

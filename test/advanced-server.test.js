@@ -91,10 +91,11 @@ test('l’analyse transmet les options silences et sous-titres au moteur', async
     const response = await api('/api/analyze', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ uploadId, detectSilences: true, subtitle: '1\n00:00:00,000 --> 00:00:02,000\nTexte\n', subtitleName: 'source.srt' }),
+      body: JSON.stringify({ uploadId, detectSilences: true, detectScenes: true, subtitle: '1\n00:00:00,000 --> 00:00:02,000\nTexte\n', subtitleName: 'source.srt' }),
     });
     assert.equal(response.status, 200);
     assert.equal(received.detectSilences, true);
+    assert.equal(received.detectScenes, true);
     assert.match(received.subtitle, /Texte/);
     assert.equal(received.subtitleName, 'source.srt');
   } finally {

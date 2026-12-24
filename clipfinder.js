@@ -29,8 +29,8 @@ function formatTime(seconds) {
 
 function usage() {
   console.log(`Usage :
-  node clipfinder.js analyze [--url <lien-youTube>] --video <fichier-source> [--duration 40] [--count 3] [--subtitles <fichier-srt-vtt>] [--out clipfinder-plan.json]
-  node clipfinder.js export --plan clipfinder-plan.json --video <fichier-source> --out ./shorts --quality 720 --approve
+  node clipfinder.js analyze [--url <lien-youTube>] --video <fichier-source> [--duration 40] [--count 3] [--detect-scenes] [--subtitles <fichier-srt-vtt>] [--out clipfinder-plan.json]
+  node clipfinder.js export --plan clipfinder-plan.json --video <fichier-source> --out ./shorts --quality 720 --format 9:16 --burn-subtitles --approve
   node clipfinder.js subtitles --plan clipfinder-plan.json --format srt --out ./subtitles`);
 }
 
@@ -51,6 +51,7 @@ async function main() {
       video,
       target,
       count,
+      detectScenes: hasFlag(args, 'detect-scenes'),
       subtitle,
       subtitleName: subtitlePath ? path.basename(subtitlePath) : '',
       cloudOnly: true,
@@ -86,8 +87,12 @@ async function main() {
     const video = option(args, 'video', plan.video);
     const outDir = option(args, 'out', './shorts');
     const quality = option(args, 'quality', '720');
+    const format = option(args, 'format', '9:16');
+    const burnSubtitles = hasFlag(args, 'burn-subtitles');
+    const fontName = option(args, 'subtitle-font', 'Arial');
+    const fontSize = option(args, 'subtitle-size', '24');
     if (!video) throw new Error('Option --video requise.');
-    const outputs = await exportClips({ plan, video, outDir, quality });
+    const outputs = await exportClips({ plan, video, outDir, quality, format, burnSubtitles, fontName, fontSize });
     outputs.forEach((output) => console.log(output));
     return;
   }
