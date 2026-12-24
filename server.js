@@ -14,6 +14,9 @@ import { normalizePlanClips } from './lib/clips.js';
 import { createVideoThumbnail } from './lib/thumbnails.js';
 import { createPlan as createStoredPlan, getPlan as getStoredPlan, listPlans as listStoredPlans, planSummary, updatePlan as updateStoredPlan, deletePlan as deleteStoredPlan, deletePlansForUpload } from './lib/plans.js';
 import { createSubtitleFiles } from './lib/subtitles.js';
+import { createBackup, restoreBackup } from './lib/backup.js';
+import { appendHistory, listHistory } from './lib/history.js';
+import { cacheAnalysis, clearAnalysisCache, createAnalysisKey, getCachedAnalysis } from './lib/analysis-cache.js';
 import { serveMedia } from './lib/media.js';
 import { httpError, publicError } from './lib/errors.js';
 
@@ -84,6 +87,27 @@ function contentTypeFor(filePath) {
   return CONTENT_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
 }
 
+async function readBinary(req, maxBytes = 50 * 1024 * 1024) {
+  const contentType = String(req.headers['content-type'] || '').toLowerCase();
+  if (!contentType.startsWith('application/zip') && !contentType.startsWith('application/octet-stream')) {
+    req.resume();
+    throw httpError(415, 'Content-Type application/zip requis.');
+  }
+  const declared = Number(req.headers['content-length']);
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    req.resume();
+    throw httpError(413, 'Archive trop volumineuse.');
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBytes) throw httpError(413, 'Archive trop volumineuse.');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 async function withCloudTimeout(operation, timeoutMs, subject) {
   const controller = new AbortController();
   let timer;
@@ -118,6 +142,8 @@ export function createServer({
   uploadDir = path.join(root, 'tmp', 'uploads'),
   plansDir = path.join(path.dirname(uploadDir), 'plans'),
   shortsDir = path.join(root, 'shorts'),
+  historyPath = path.join(path.dirname(shortsDir), 'tmp', 'history.json'),
+  cachePath = path.join(path.dirname(plansDir), 'analysis-cache.json'),
   settingsPath = defaultSettingsPath,
   analysisTimeoutMs = 60000,
   connectionTimeoutMs = 30000,
@@ -155,6 +181,31 @@ export function createServer({
     return start;
   }
 
+  async function recordExport({ plan, exportPlan, quality, format, outputs, status, startedAt }) {
+    const outputNames = (outputs || []).map((filePath) => path.basename(filePath));
+    let sizeBytes = 0;
+    for (const filePath of outputs || []) {
+      try {
+        sizeBytes += (await fs.stat(filePath)).size;
+      } catch {}
+    }
+    const durationSeconds = exportPlan.clips.reduce((total, clip) => total + Math.max(0, Number(clip.end) - Number(clip.start)), 0);
+    try {
+      await appendHistory(historyPath, {
+        createdAt: startedAt || Date.now(),
+        planId: plan.id,
+        planName: plan.name,
+        clipCount: exportPlan.clips.length,
+        quality,
+        format,
+        status,
+        durationSeconds,
+        sizeBytes,
+        outputs: outputNames,
+      });
+    } catch {}
+  }
+
   return http.createServer(async (req, res) => {
     try {
       validateRequest(req);
@@ -182,6 +233,42 @@ export function createServer({
         const name = decodeURIComponent(url.pathname.slice('/api/thumbnails/short/'.length));
         const filePath = await resolveShort(shortsDir, name);
         await serveThumbnail(req, res, filePath, thumbnailStart(url));
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/backup') {
+        const archive = await createBackup({ settingsPath, plansDir, historyPath, cachePath });
+        res.writeHead(200, {
+          'content-type': 'application/zip',
+          'content-disposition': `attachment; filename="${archive.filename}"`,
+          'content-length': archive.data.length,
+          'cache-control': 'no-store',
+        });
+        res.end(archive.data);
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/backup/restore') {
+        const data = await readBinary(req);
+        const result = await restoreBackup({ data, settingsPath, plansDir, historyPath, cachePath });
+        sendJson(res, 200, { ok: true, ...result });
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/history') {
+        const history = await listHistory(historyPath);
+        sendJson(res, 200, {
+          history,
+          summary: {
+            exports: history.length,
+            completed: history.filter((entry) => entry.status === 'completed').length,
+            clips: history.reduce((total, entry) => total + entry.clipCount, 0),
+            durationSeconds: history.reduce((total, entry) => total + entry.durationSeconds, 0),
+            sizeBytes: history.reduce((total, entry) => total + entry.sizeBytes, 0),
+          },
+        });
+        return;
+      }
+      if (req.method === 'DELETE' && url.pathname === '/api/cache') {
+        await clearAnalysisCache(cachePath);
+        sendJson(res, 200, { ok: true });
         return;
       }
       if (req.method === 'GET' && url.pathname === '/api/shorts') {
@@ -432,32 +519,52 @@ export function createServer({
         if (body.subtitle !== undefined && typeof body.subtitle !== 'string') throw httpError(400, 'Contenu de sous-titres invalide.');
         if (typeof body.subtitle === 'string' && body.subtitle.length > 100000) throw httpError(413, 'Fichier de sous-titres trop volumineux.');
         const upload = await resolveUpload(uploadDir, body.uploadId);
-        const result = await withCloudTimeout((signal) => analyze({
+        const cacheKey = await createAnalysisKey(upload, {
           url: body.url,
-          video: upload.path,
-          uploadId: upload.id,
           target: body.duration,
           count: body.count,
           localTranscription: body.localTranscription === true,
           detectSilences: body.detectSilences === true,
           detectScenes: body.detectScenes === true,
           subtitle: body.subtitle || '',
-          subtitleName: typeof body.subtitleName === 'string' ? body.subtitleName.slice(0, 200) : '',
-          cloudOnly: true,
-          signal,
-        }), Number.isFinite(Number(analysisTimeoutMs)) && Number(analysisTimeoutMs) > 0 ? Number(analysisTimeoutMs) : 60000, 'analyse cloud');
+        });
+        const offline = body.offline === true;
+        const cachedResult = await getCachedAnalysis(cachePath, cacheKey);
+        let result = cachedResult && (cachedResult.mode === 'gemini' || cachedResult.plan?.mode === 'gemini') ? cachedResult : null;
+        const cached = Boolean(result);
+        if (!result && offline) throw httpError(404, 'Analyse absente du cache hors-ligne. Lance d’abord une analyse en ligne.');
+        if (!result) {
+          result = await withCloudTimeout((signal) => analyze({
+            url: body.url,
+            video: upload.path,
+            uploadId: upload.id,
+            target: body.duration,
+            count: body.count,
+            localTranscription: body.localTranscription === true,
+            detectSilences: body.detectSilences === true,
+            detectScenes: body.detectScenes === true,
+            subtitle: body.subtitle || '',
+            subtitleName: typeof body.subtitleName === 'string' ? body.subtitleName.slice(0, 200) : '',
+            cloudOnly: true,
+            signal,
+          }), Number.isFinite(Number(analysisTimeoutMs)) && Number(analysisTimeoutMs) > 0 ? Number(analysisTimeoutMs) : 60000, 'analyse cloud');
+          if (!result.plan || !Array.isArray(result.plan.clips)) throw httpError(502, 'Réponse d’analyse invalide.');
+          if (!result.retryable && result.mode === 'gemini') await cacheAnalysis(cachePath, cacheKey, result).catch(() => {});
+        }
         if (!result.plan || !Array.isArray(result.plan.clips)) throw httpError(502, 'Réponse d’analyse invalide.');
         await resolveUpload(uploadDir, upload.id);
         const savedPlan = await createStoredPlan(plansDir, { plan: result.plan, uploadId: upload.id, name: upload.name });
         const planId = savedPlan.id;
+        const notice = cached ? `${result.notice ? `${result.notice} ` : ''}Analyse Gemini récupérée du cache local.` : result.notice;
         sendJson(res, 200, {
           planId,
           mode: result.mode,
           clips: result.clips,
-          notice: result.notice,
+          notice,
           retryable: result.retryable === true,
           duration: result.plan.duration,
           transcriptionMode: result.transcriptionMode || result.plan.transcription || 'none',
+          cached,
         });
         return;
       }
@@ -547,6 +654,7 @@ export function createServer({
         activeExportController = controller;
         exportRequests.set(requestId, controller);
         exportProgress.set(requestId, { requestId, status: 'running', completed: 0, total: exportPlan.clips.length, current: 0, name: null });
+        const exportStartedAt = Date.now();
         try {
           if (cancelledExports.has(requestId)) {
             cancelledExports.delete(requestId);
@@ -583,8 +691,26 @@ export function createServer({
             completed: outputs.length,
             total: exportPlan.clips.length,
           });
+          await recordExport({
+            plan,
+            exportPlan,
+            quality: body.quality || '720',
+            format: body.format || '9:16',
+            outputs: outputPaths,
+            status: 'completed',
+            startedAt: exportStartedAt,
+          });
           sendJson(res, 200, { outputs });
         } catch (error) {
+          await recordExport({
+            plan,
+            exportPlan,
+            quality: body.quality || '720',
+            format: body.format || '9:16',
+            outputs: error.partialOutputs || [],
+            status: controller.signal.aborted || error.statusCode === 409 ? 'cancelled' : 'error',
+            startedAt: exportStartedAt,
+          });
           exportProgress.set(requestId, {
             ...(exportProgress.get(requestId) || { requestId }),
             status: 'error',

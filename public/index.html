@@ -83,6 +83,24 @@
       </div>
     </details>
 
+    <details class="guide" id="backup-settings">
+      <summary>Sauvegarde locale</summary>
+      <div class="settings-content">
+        <p class="file-name">Exporte les réglages non secrets, les plans, les métadonnées, l’historique et le cache. Les vidéos et les clés API sont exclues.</p>
+        <div class="settings-actions">
+          <button id="backup-download" class="secondary" type="button">Télécharger la sauvegarde (.zip)</button>
+          <button id="cache-clear" class="secondary" type="button">Vider le cache</button>
+        </div>
+        <label class="field">Fichier de sauvegarde ZIP
+          <input id="backup-file" type="file" accept=".zip,application/zip">
+        </label>
+        <div class="settings-actions">
+          <button id="backup-restore" class="secondary" type="button" disabled>Restaurer la sauvegarde</button>
+        </div>
+        <p id="backup-status" class="file-name" role="status">La restauration ne modifie pas les vidéos importées.</p>
+      </div>
+    </details>
+
     <h2>Créer un Short</h2>
     <form id="analyze-form" class="form-grid">
       <label class="field">Lien YouTube <span class="file-name">(avec sous-titres)</span>
@@ -92,6 +110,7 @@
         <input id="duration" type="number" min="15" max="90" value="40">
       </label>
       <label class="field field-wide clip-select-label"><input id="detect-scenes" class="check-input" type="checkbox"> Affiner les coupes avec les changements de scène (FFmpeg)</label>
+      <label class="field field-wide clip-select-label"><input id="offline-analysis" class="check-input" type="checkbox"> Réutiliser hors-ligne une analyse Gemini déjà en cache</label>
       <label class="field field-wide">Sous-titres SRT/VTT <span class="file-name">(nécessaires pour une vidéo locale sans lien YouTube)</span>
         <input id="subtitle-file" type="file" accept=".srt,.vtt,text/plain">
         <span id="subtitle-name" class="file-name">Aucun fichier sélectionné</span>
@@ -180,6 +199,17 @@
     <div id="outputs"></div>
 
     <h2>Bibliothèque</h2>
+    <details id="history-library" class="library-section">
+      <summary><span>Historique des exports</span><span id="history-count" class="category-count">0</span></summary>
+      <div class="library-content">
+        <div class="shorts-header">
+          <p id="history-summary" class="file-name">Chargement de l’historique…</p>
+          <button id="refresh-history" class="secondary" type="button">Actualiser</button>
+        </div>
+        <p id="history-empty" class="file-name">Aucun export enregistré.</p>
+        <div id="history-list"></div>
+      </div>
+    </details>
     <details id="shorts-library" class="library-section">
       <summary><span>Mes Shorts générés</span><span id="shorts-count" class="category-count">0</span></summary>
       <div class="library-content">
@@ -274,6 +304,17 @@
     const uploadsEmpty = document.getElementById('uploads-empty');
     const uploadsCount = document.getElementById('uploads-count');
     const refreshUploadsButton = document.getElementById('refresh-uploads');
+    const offlineAnalysisInput = document.getElementById('offline-analysis');
+    const backupDownloadButton = document.getElementById('backup-download');
+    const backupFileInput = document.getElementById('backup-file');
+    const backupRestoreButton = document.getElementById('backup-restore');
+    const backupStatus = document.getElementById('backup-status');
+    const cacheClearButton = document.getElementById('cache-clear');
+    const historyList = document.getElementById('history-list');
+    const historyEmpty = document.getElementById('history-empty');
+    const historyCount = document.getElementById('history-count');
+    const historySummary = document.getElementById('history-summary');
+    const refreshHistoryButton = document.getElementById('refresh-history');
 
     let planId = null;
     let selectedUploadId = null;
@@ -332,6 +373,32 @@
 
     function clipThumbnailUrl(clip) {
       return selectedUploadId ? `/api/thumbnails/upload/${encodeURIComponent(selectedUploadId)}?start=${encodeURIComponent(String(clip.start))}` : '';
+    }
+
+    function createThumbnailPicker(preview, thumbnailUrl) {
+      if (!thumbnailUrl) return null;
+      const label = document.createElement('label');
+      label.className = 'file-name';
+      label.textContent = 'Miniature à la seconde ';
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.min = '0';
+      input.max = '86400';
+      input.step = '0.1';
+      input.value = '0';
+      input.className = 'thumbnail-start';
+      input.setAttribute('aria-label', 'Position de la miniature en secondes');
+      input.addEventListener('change', () => {
+        const start = Number(input.value);
+        if (!Number.isFinite(start) || start < 0 || start > 86400) {
+          showStatus('Position de miniature invalide.', true);
+          input.value = '0';
+          return;
+        }
+        preview.src = `${thumbnailUrl}${thumbnailUrl.includes('?') ? '&' : '?'}start=${encodeURIComponent(String(start))}`;
+      });
+      label.append(input);
+      return label;
     }
 
     async function loadGeminiSettings() {
@@ -788,6 +855,7 @@
             duration: Number(durationInput.value),
             count: 3,
             detectScenes: detectScenesInput.checked,
+            offline: offlineAnalysisInput.checked,
             subtitle: selectedSubtitle?.content || '',
             subtitleName: selectedSubtitle?.name || '',
           }),
@@ -913,6 +981,32 @@
       }
     }
 
+    async function loadHistory() {
+      const response = await apiFetch('/api/history');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Impossible de charger l’historique.');
+      const entries = Array.isArray(data.history) ? data.history : [];
+      const summary = data.summary || {};
+      historyCount.textContent = String(entries.length);
+      historySummary.textContent = `${Number(summary.completed) || 0} export(s) terminé(s) · ${Number(summary.clips) || 0} clip(s) · ${formatTime(summary.durationSeconds)} · ${formatSize(summary.sizeBytes)}`;
+      historyList.replaceChildren();
+      historyEmpty.hidden = entries.length > 0;
+      entries.forEach((entry) => {
+        const card = document.createElement('article');
+        card.className = 'plan-card';
+        const info = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = entry.planName || 'Export';
+        const meta = document.createElement('span');
+        meta.className = 'file-name';
+        const status = entry.status === 'completed' ? 'terminé' : entry.status === 'cancelled' ? 'annulé' : 'en échec';
+        meta.textContent = `${new Date(entry.createdAt).toLocaleString()} · ${status} · ${entry.clipCount} clip(s) · ${formatTime(entry.durationSeconds)} · ${formatSize(entry.sizeBytes)}`;
+        info.append(title, meta);
+        card.append(info);
+        historyList.append(card);
+      });
+    }
+
     async function loadUploads() {
       const response = await apiFetch('/api/uploads');
       const data = await response.json();
@@ -933,6 +1027,7 @@
         const meta = document.createElement('span');
         meta.className = 'file-name';
         meta.textContent = formatSize(video.size);
+        const thumbnailPicker = createThumbnailPicker(preview, video.thumbnailUrl);
         const use = document.createElement('button');
         use.type = 'button';
         use.className = 'secondary';
@@ -951,7 +1046,9 @@
         remove.className = 'danger';
         remove.textContent = 'Supprimer';
         remove.addEventListener('click', () => removeVideo('upload', video.id, video.name));
-        card.append(preview, title, meta, use, remove);
+        card.append(preview, title, meta);
+        if (thumbnailPicker) card.append(thumbnailPicker);
+        card.append(use, remove);
         uploadsGrid.append(card);
       });
     }
@@ -977,6 +1074,7 @@
         const meta = document.createElement('span');
         meta.className = 'file-name';
         meta.textContent = formatSize(short.size);
+        const thumbnailPicker = createThumbnailPicker(preview, short.thumbnailUrl);
         const download = document.createElement('a');
         download.className = 'file-button';
         download.href = short.url;
@@ -987,7 +1085,9 @@
         remove.className = 'danger';
         remove.textContent = 'Supprimer';
         remove.addEventListener('click', () => removeVideo('short', short.name, short.name));
-        card.append(preview, title, meta, download, remove);
+        card.append(preview, title, meta);
+        if (thumbnailPicker) card.append(thumbnailPicker);
+        card.append(download, remove);
         shortsGrid.append(card);
       });
     }
@@ -1062,11 +1162,11 @@
           outputs.append(link);
         });
         showStatus('Export terminé.');
-        await Promise.allSettled([loadShorts(), loadPlans()]);
+        await Promise.allSettled([loadShorts(), loadPlans(), loadHistory()]);
       } catch (error) {
         if (error.name !== 'AbortError') showStatus(error.message, true);
       } finally {
-        if (operation.controller.signal.aborted) await loadShorts().catch(() => {});
+        if (operation.controller.signal.aborted) await Promise.allSettled([loadShorts(), loadHistory()]);
         endOperation(operation);
       }
     });
@@ -1099,11 +1199,87 @@
       }
     });
 
+    backupFileInput.addEventListener('change', () => {
+      backupRestoreButton.disabled = !backupFileInput.files[0];
+      backupStatus.textContent = backupFileInput.files[0] ? `Archive sélectionnée : ${backupFileInput.files[0].name}` : 'La restauration ne modifie pas les vidéos importées.';
+    });
+
+    backupDownloadButton.addEventListener('click', async () => {
+      backupDownloadButton.disabled = true;
+      try {
+        const response = await apiFetch('/api/backup', { method: 'POST' });
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.error || 'Sauvegarde ZIP impossible à créer.');
+        }
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const disposition = response.headers.get('content-disposition') || '';
+        link.href = url;
+        link.download = disposition.match(/filename="([^"]+)"/)?.[1] || 'clipfinder-backup.zip';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        backupStatus.textContent = 'Sauvegarde ZIP téléchargée.';
+      } catch (error) {
+        backupStatus.textContent = error.message;
+        showStatus(error.message, true);
+      } finally {
+        backupDownloadButton.disabled = false;
+      }
+    });
+
+    backupRestoreButton.addEventListener('click', async () => {
+      const file = backupFileInput.files[0];
+      if (!file) return;
+      if (file.size > 50 * 1024 * 1024) {
+        backupStatus.textContent = 'Archive trop volumineuse (50 Mo maximum).';
+        return;
+      }
+      backupRestoreButton.disabled = true;
+      try {
+        const response = await apiFetch('/api/backup/restore', {
+          method: 'POST',
+          headers: { 'content-type': 'application/zip' },
+          body: file,
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Restauration impossible.');
+        backupStatus.textContent = `Restauration terminée : ${data.plans} plan(s), ${data.history} historique(s), ${data.cache} cache(s).`;
+        showStatus('Sauvegarde restaurée. Les vidéos importées n’ont pas été modifiées.');
+        await Promise.allSettled([loadPlans(), loadHistory()]);
+      } catch (error) {
+        backupStatus.textContent = error.message;
+        showStatus(error.message, true);
+      } finally {
+        backupRestoreButton.disabled = !backupFileInput.files[0];
+      }
+    });
+
+    cacheClearButton.addEventListener('click', async () => {
+      if (!window.confirm('Vider le cache local des analyses ?')) return;
+      cacheClearButton.disabled = true;
+      try {
+        const response = await apiFetch('/api/cache', { method: 'DELETE' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Impossible de vider le cache.');
+        showStatus('Cache local vidé.');
+      } catch (error) {
+        showStatus(error.message, true);
+      } finally {
+        cacheClearButton.disabled = false;
+      }
+    });
+
+    refreshHistoryButton.addEventListener('click', () => loadHistory().catch((error) => showStatus(error.message, true)));
     refreshButton.addEventListener('click', () => loadShorts().catch((error) => showStatus(error.message, true)));
     refreshPlansButton.addEventListener('click', () => loadPlans().catch((error) => showStatus(error.message, true)));
     refreshUploadsButton.addEventListener('click', () => loadUploads().catch((error) => showStatus(error.message, true)));
 
     loadGeminiSettings().catch((error) => setGeminiStatus(error.message, true));
+    loadHistory().catch((error) => showStatus(error.message, true));
     loadShorts().catch((error) => showStatus(error.message, true));
     loadUploads().catch((error) => showStatus(error.message, true));
     loadPlans().catch((error) => showStatus(error.message, true));

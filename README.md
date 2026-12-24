@@ -50,6 +50,12 @@ Les options avancées repliées permettent d’importer plusieurs vidéos séque
 
 Linterface reste courte : Mistral, Whisper et la sélection manuelle du modèle sont retirés de la page ; les options techniques restent repliées.
 
+## Sauvegarde, historique et cache
+
+La section **Sauvegarde locale** télécharge une archive ZIP contenant les réglages non secrets, les plans et leurs métadonnées, l’historique des exports et le cache d’analyses. Les vidéos, les clés API et les secrets sont exclus. La restauration ne modifie pas les vidéos importées et conserve les secrets déjà configurés.
+
+La catégorie **Historique des exports** présente les exports terminés, annulés ou en échec, avec les clips, la durée et la taille. Les miniatures des vidéos et des Shorts peuvent être rechargées à une position précise. Le cache conserve 100 analyses Gemini pendant 7 jours maximum ; le mode hors-ligne ne réutilise que des résultats cloud déjà en cache et refuse une analyse absente au lieu d’appeler un service local.
+
 ## Sous-titres SRT/VTT
 
 Pour une vidéo locale sans lien YouTube avec sous-titres, choisis un fichier `.srt` ou `.vtt` avant l’analyse. Son contenu est lu localement puis transmis à Gemini avec la demande d’analyse. Les cues sont conservés dans le plan lorsque c’est possible.

@@ -55,4 +55,13 @@ test('interface simple Gemini cloud et operations asynchrones protégées', () =
   assert.match(html, /id="export-format"/);
   assert.match(html, /id="burn-subtitles"/);
   assert.match(html, /id="subtitle-font"/);
+  assert.match(html, /id="backup-download"/);
+  assert.match(html, /id="backup-restore"/);
+  assert.match(html, /id="offline-analysis"/);
+  assert.match(html, /offline: offlineAnalysisInput.checked/);
+  assert.match(html, /createThumbnailPicker/);
+  assert.match(html, /\/api\/history/);
+  assert.match(html, /id="history-library"/);
+  assert.match(html, /\/api\/backup/);
+  assert.match(html, /\/api\/cache/);
 });
