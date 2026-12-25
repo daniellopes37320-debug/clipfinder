@@ -3,248 +3,534 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ClipFinder — Gemini cloud</title>
+  <title>ClipFinder — Crée tes Shorts</title>
   <style>
-    :root { color-scheme: dark; --bg: #020617; --card: #0f172a; --text: #e5e7eb; --muted: #94a3b8; --accent: #6366f1; --accent-2: #22d3ee; --border: #334155; }
+    :root {
+      color-scheme: dark;
+      --bg: #080d1a;
+      --surface: #111c31;
+      --surface-soft: #162239;
+      --surface-hover: #1b2a45;
+      --text: #f1f5ff;
+      --muted: #9aa9c7;
+      --border: #263652;
+      --accent: #8b5cf6;
+      --accent-2: #22d3ee;
+      --accent-dark: #6d28d9;
+      --accent-soft: rgba(139, 92, 246, .14);
+      --danger: #fb7185;
+      --danger-soft: rgba(251, 113, 133, .12);
+      --success: #34d399;
+      --shadow: 0 18px 50px rgba(0, 0, 0, .24);
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; padding: 28px 14px; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: var(--text); background: var(--bg); display: flex; justify-content: center; }
-    main { width: min(900px, 100%); padding: 24px; border: 1px solid var(--border); border-radius: 20px; background: var(--card); }
-    h1 { margin: 0 0 6px; color: var(--accent-2); }
-    h2 { margin: 22px 0 12px; font-size: 1.15rem; }
-    .subtitle, .file-name { color: var(--muted); }
-    .subtitle { margin: 0 0 18px; }
-    .guide { margin-bottom: 18px; border: 1px solid var(--border); border-radius: 12px; }
-    .guide summary, .library-section summary { padding: 12px 14px; cursor: pointer; font-weight: 600; }
-    .settings-content, .library-content { padding: 0 14px 14px; display: grid; gap: 12px; }
-    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .field { display: grid; gap: 7px; color: var(--muted); font-size: .9rem; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 32px 18px 44px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 10% -10%, rgba(139, 92, 246, .22), transparent 32rem),
+        radial-gradient(circle at 100% 0%, rgba(34, 211, 238, .10), transparent 28rem),
+        var(--bg);
+    }
+    button, input, select, textarea { font: inherit; }
+    button, .file-button { -webkit-tap-highlight-color: transparent; }
+    .app-shell { width: min(1120px, 100%); margin: 0 auto; }
+    .app-header {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      overflow: hidden;
+      padding: 24px 26px;
+      margin-bottom: 18px;
+      border: 1px solid rgba(139, 92, 246, .28);
+      border-radius: 22px;
+      background: linear-gradient(120deg, rgba(139, 92, 246, .24), rgba(17, 28, 49, .96) 52%, rgba(34, 211, 238, .10));
+      box-shadow: var(--shadow);
+    }
+    .app-header::after {
+      content: "";
+      position: absolute;
+      top: -130px;
+      right: -70px;
+      width: 240px;
+      height: 240px;
+      border-radius: 50%;
+      background: rgba(34, 211, 238, .12);
+      pointer-events: none;
+    }
+    .brand { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 50px;
+      height: 50px;
+      flex: 0 0 auto;
+      border: 1px solid rgba(255, 255, 255, .2);
+      border-radius: 16px;
+      color: white;
+      font-weight: 800;
+      letter-spacing: -.05em;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 8px 24px rgba(139, 92, 246, .35);
+    }
+    h1 { margin: 0; font-size: 1.6rem; letter-spacing: -.04em; }
+    .brand p { margin: 4px 0 0; color: #c4cee3; font-size: .9rem; }
+    .local-badge {
+      position: relative;
+      z-index: 1;
+      padding: 7px 11px;
+      border: 1px solid rgba(34, 211, 238, .25);
+      border-radius: 999px;
+      color: #a5f3fc;
+      background: rgba(8, 13, 26, .35);
+      font-size: .78rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .tab-nav {
+      display: flex;
+      gap: 6px;
+      width: fit-content;
+      max-width: 100%;
+      padding: 6px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: rgba(14, 22, 40, .82);
+    }
+    .tab {
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 9px;
+      color: var(--muted);
+      background: transparent;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .18s, color .18s, box-shadow .18s;
+    }
+    .tab:hover { color: var(--text); background: var(--surface-hover); }
+    .tab-active, .tab-active:hover {
+      color: white;
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      box-shadow: 0 6px 18px rgba(139, 92, 246, .25);
+    }
+    .tab:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 3px solid rgba(34, 211, 238, .45);
+      outline-offset: 2px;
+    }
+    #status {
+      margin: 0 0 16px;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent-2);
+      border-radius: 10px;
+      color: #c4cee3;
+      background: rgba(17, 28, 49, .78);
+      font-size: .88rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    #status.error, .error { color: #fecdd3; }
+    #status.error { border-left-color: var(--danger); border-color: rgba(251, 113, 133, .35); background: var(--danger-soft); }
+    .success { color: var(--success); }
+    .content-area { display: grid; gap: 18px; }
+    .tab-panel { display: grid; gap: 18px; }
+    .panel-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 10px 2px 0; }
+    .panel-heading h2 { margin: 4px 0 6px; font-size: 1.75rem; letter-spacing: -.04em; }
+    .panel-heading p { margin: 0; color: var(--muted); }
+    .eyebrow { color: var(--accent-2) !important; font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+    .step-badge { padding: 7px 10px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); background: var(--surface); font-size: .76rem; font-weight: 700; white-space: nowrap; }
+    .card, .guide, .library-section {
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: linear-gradient(180deg, rgba(17, 28, 49, .98), rgba(14, 22, 40, .98));
+      box-shadow: 0 10px 30px rgba(0, 0, 0, .14);
+    }
+    .card { padding: 22px; }
+    .subtle-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 16px;
+      border: 1px solid rgba(34, 211, 238, .16);
+      border-radius: 12px;
+      color: var(--muted);
+      background: rgba(34, 211, 238, .06);
+      font-size: .86rem;
+    }
+    .subtle-card strong { color: #a5f3fc; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .field { display: grid; gap: 7px; color: #c4cee3; font-size: .88rem; font-weight: 600; }
     .field-wide { grid-column: 1 / -1; }
-    input[type="url"], input[type="number"], input[type="password"], input[type="file"], select, textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px; background: #020617; color: var(--text); font: inherit; }
-    input:focus, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
-    button, .file-button { display: inline-block; padding: 10px 15px; border: 0; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
-    button.primary, .file-button { color: white; background: linear-gradient(90deg, var(--accent), #0891b2); }
-    button.secondary { color: var(--text); background: #334155; }
-    button.danger { color: white; background: #b91c1c; }
-    button:disabled { opacity: .5; cursor: wait; }
+    input[type="url"], input[type="number"], input[type="password"], input[type="file"], input[type="text"], select, textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #2b3c58;
+      border-radius: 10px;
+      color: var(--text);
+      background: #0b1425;
+      transition: border-color .18s, box-shadow .18s, background .18s;
+    }
+    input[type="file"] { padding: 8px; }
+    input::placeholder, textarea::placeholder { color: #73829f; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); background: #0e1a2e; box-shadow: 0 0 0 3px rgba(139, 92, 246, .12); }
+    .file-name { color: var(--muted); font-size: .82rem; font-weight: 400; }
+    button, .file-button {
+      display: inline-block;
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 10px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform .15s, background .15s, box-shadow .15s, opacity .15s;
+    }
+    button:hover:not(:disabled), .file-button:hover { transform: translateY(-1px); }
+    button.primary, .file-button {
+      color: white;
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      box-shadow: 0 6px 16px rgba(139, 92, 246, .22);
+    }
+    button.secondary { color: #dbe5f7; border: 1px solid #2b3c58; background: var(--surface-hover); }
+    button.secondary:hover:not(:disabled) { background: #243757; }
+    button.danger { color: #fecdd3; border: 1px solid rgba(251, 113, 133, .25); background: var(--danger-soft); }
+    button:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
     .settings-actions { display: flex; flex-wrap: wrap; gap: 9px; }
-    .file-drop { display: grid; gap: 9px; padding: 16px; border: 1px dashed var(--border); border-radius: 12px; text-align: center; }
-    .file-drop.dragging { border-color: var(--accent-2); }
-    #analyze { justify-self: start; }
-    .status-row { margin-top: 18px; }
-    #status { padding: 12px; border-radius: 10px; background: #1e293b; color: var(--muted); white-space: pre-wrap; }
-    #status.error, .error { color: #fca5a5; }
-    .success { color: #86efac; }
+    .file-drop {
+      position: relative;
+      display: grid;
+      justify-items: center;
+      gap: 9px;
+      padding: 26px 16px;
+      border: 1px dashed #425577;
+      border-radius: 14px;
+      text-align: center;
+      background: rgba(8, 13, 26, .45);
+      transition: border-color .18s, background .18s;
+    }
+    .file-drop::before {
+      content: "↑";
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      color: var(--accent-2);
+      background: var(--accent-soft);
+      font-size: 1.5rem;
+      font-weight: 400;
+    }
+    .file-drop.dragging { border-color: var(--accent-2); background: rgba(34, 211, 238, .08); }
+    #analyze { justify-self: stretch; width: 100%; padding: 12px 20px; }
+    .check-input { width: 17px; height: 17px; accent-color: var(--accent); }
+    .clip-select-label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .85rem; font-weight: 500; }
+    .guide { overflow: hidden; box-shadow: none; }
+    .guide summary, .library-section summary { padding: 16px 18px; cursor: pointer; font-weight: 700; list-style-position: inside; }
+    .guide summary::marker, .library-section summary::marker { color: var(--accent-2); }
+    .guide summary:hover, .library-section summary:hover { background: rgba(27, 42, 69, .65); }
+    .settings-content, .library-content { display: grid; gap: 14px; padding: 0 18px 18px; }
+    .settings-content > p:first-child { margin: 0; }
+    #gemini-status, #backup-status { margin: 0; }
+    .operation-card { display: grid; gap: 10px; padding: 16px 18px; border: 1px solid rgba(139, 92, 246, .35); border-radius: 14px; background: var(--accent-soft); }
+    #operation-progress { width: 100%; accent-color: var(--accent-2); }
+    #cancel-operation { justify-self: start; }
     #retry-ai { margin-top: 9px; }
-    #operation-area { display: grid; gap: 8px; margin-top: 14px; }
-    #operation-progress { width: 100%; accent-color: var(--accent); }
-    #clips { list-style: none; padding: 0; display: grid; gap: 12px; }
-    #clips li { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
-    .clip-thumbnail { width: 100px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: #000; }
-    .clip-content { display: grid; gap: 9px; min-width: 0; }
-    .clip-time-fields { display: flex; flex-wrap: wrap; gap: 8px; }
-    .clip-time-fields label { display: grid; gap: 4px; color: var(--muted); font-size: .78rem; }
-    .clip-time { width: 100px; padding: 7px; }
-    .clip-select-label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .85rem; }
-    #approve-label { display: flex; gap: 8px; margin: 18px 0 12px; color: var(--muted); }
-    #export-area { display: grid; gap: 12px; }
-    #clip-preview-area video { width: min(320px, 100%); }
-    #outputs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    .library-section { margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; }
-    .library-section summary { display: flex; justify-content: space-between; }
-    .category-count { color: var(--accent-2); }
+    #clips { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+    #clips li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 15px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: #0e1828; transition: border-color .18s; }
+    #clips li:hover { border-color: rgba(139, 92, 246, .55); }
+    .clip-thumbnail { width: 92px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 9px; background: #000; }
+    .clip-content { display: grid; gap: 11px; min-width: 0; align-content: start; }
+    .clip-label { font-weight: 700; line-height: 1.4; }
+    .clip-time-fields { display: flex; flex-wrap: wrap; gap: 9px; }
+    .clip-time-fields label { display: grid; gap: 4px; color: var(--muted); font-size: .75rem; }
+    .clip-time { width: 105px; padding: 7px 9px; }
+    #clips-help { margin: 0; }
+    #clip-preview-area video { width: min(300px, 100%); border-radius: 12px; background: #000; }
+    #metadata-area, #export-area { display: grid; gap: 14px; padding: 22px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: 0 10px 30px rgba(0, 0, 0, .14); }
+    #metadata-area h2 { margin: 0; font-size: 1.15rem; }
+    #approve-label { display: flex; align-items: center; gap: 9px; padding: 13px 16px; border: 1px solid rgba(52, 211, 153, .2); border-radius: 12px; color: #a7f3d0; background: rgba(52, 211, 153, .08); font-size: .9rem; }
+    #approve { width: 18px; height: 18px; accent-color: var(--success); }
+    #outputs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .empty-note { padding: 20px; border: 1px dashed var(--border); border-radius: 14px; color: var(--muted); text-align: center; background: rgba(17, 28, 49, .5); }
+    .empty-note p { margin: 0 0 12px; }
+    .library-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+    .library-section { box-shadow: none; }
+    .library-section summary { display: flex; justify-content: space-between; gap: 10px; }
+    .category-count { display: inline-grid; place-items: center; min-width: 25px; height: 25px; padding: 0 7px; border-radius: 999px; color: #a5f3fc; background: rgba(34, 211, 238, .12); font-size: .78rem; }
     .shorts-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .shorts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-    .short-card, .plan-card { display: grid; gap: 7px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
+    .shorts-header p { margin: 0; }
+    .shorts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 12px; }
+    .short-card, .plan-card { display: grid; gap: 8px; min-width: 0; padding: 11px; border: 1px solid var(--border); border-radius: 12px; background: #0e1828; }
     .library-thumbnail { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: #000; }
     .plan-card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
     .plan-card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .plan-card-actions button { padding: 8px 10px; font-size: .8rem; }
+    .app-footer { margin: 24px 0 0; color: #73829f; text-align: center; font-size: .78rem; }
     [hidden] { display: none !important; }
-    @media (max-width: 600px) { main { padding: 16px; } .form-grid { grid-template-columns: 1fr; } #clips li { grid-template-columns: 70px minmax(0, 1fr); } .clip-thumbnail { width: 70px; } .plan-card { grid-template-columns: 1fr; } }
+    @media (max-width: 700px) {
+      body { padding: 18px 10px 28px; }
+      .app-header { align-items: flex-start; padding: 20px; }
+      .local-badge { display: none; }
+      .tab-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+      .tab { padding: 10px 8px; }
+      .panel-heading { align-items: flex-start; }
+      .step-badge { display: none; }
+      .card, #metadata-area, #export-area { padding: 16px; }
+      .form-grid, .library-grid { grid-template-columns: 1fr; }
+      #clips li { grid-template-columns: 68px minmax(0, 1fr); gap: 10px; padding: 10px; }
+      .clip-thumbnail { width: 68px; }
+      .plan-card { grid-template-columns: 1fr; }
+      .subtle-card { align-items: flex-start; flex-direction: column; gap: 4px; }
+    }
   </style>
 </head>
 <body>
-  <main>
-    <h1>ClipFinder</h1>
-    <p class="subtitle">Crée des Shorts 9:16 avec une analyse Gemini cloud.</p>
-
-    <details class="guide" id="gemini-settings">
-      <summary>Réglages IA — Gemini cloud</summary>
-      <div class="settings-content">
-        <p class="file-name">Le meilleur modèle Gemini disponible pour ta clé est choisi automatiquement. Aucun modèle local n’est utilisé.</p>
-        <label class="field">Clé API Gemini
-          <input id="gemini-key" type="password" autocomplete="off" placeholder="Colle ta clé API Gemini">
-        </label>
-        <div class="settings-actions">
-          <button id="save-gemini-key" class="secondary" type="button">Enregistrer la clé</button>
-          <button id="test-gemini" class="secondary" type="button">Tester la connexion</button>
-          <button id="remove-gemini-key" class="danger" type="button" hidden>Retirer la clé</button>
-        </div>
-        <p id="gemini-status" class="file-name" role="status">Vérification de la clé…</p>
-      </div>
-    </details>
-
-    <details class="guide" id="backup-settings">
-      <summary>Sauvegarde locale</summary>
-      <div class="settings-content">
-        <p class="file-name">Exporte les réglages non secrets, les plans, les métadonnées, l’historique et le cache. Les vidéos et les clés API sont exclues.</p>
-        <div class="settings-actions">
-          <button id="backup-download" class="secondary" type="button">Télécharger la sauvegarde (.zip)</button>
-          <button id="cache-clear" class="secondary" type="button">Vider le cache</button>
-        </div>
-        <label class="field">Fichier de sauvegarde ZIP
-          <input id="backup-file" type="file" accept=".zip,application/zip">
-        </label>
-        <div class="settings-actions">
-          <button id="backup-restore" class="secondary" type="button" disabled>Restaurer la sauvegarde</button>
-        </div>
-        <p id="backup-status" class="file-name" role="status">La restauration ne modifie pas les vidéos importées.</p>
-      </div>
-    </details>
-
-    <h2>Créer un Short</h2>
-    <form id="analyze-form" class="form-grid">
-      <label class="field">Lien YouTube <span class="file-name">(avec sous-titres)</span>
-        <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=...">
-      </label>
-      <label class="field">Durée visée en secondes
-        <input id="duration" type="number" min="15" max="90" value="40">
-      </label>
-      <label class="field field-wide clip-select-label"><input id="detect-scenes" class="check-input" type="checkbox"> Affiner les coupes avec les changements de scène (FFmpeg)</label>
-      <label class="field field-wide clip-select-label"><input id="offline-analysis" class="check-input" type="checkbox"> Réutiliser hors-ligne une analyse Gemini déjà en cache</label>
-      <label class="field field-wide">Sous-titres SRT/VTT <span class="file-name">(nécessaires pour une vidéo locale sans lien YouTube)</span>
-        <input id="subtitle-file" type="file" accept=".srt,.vtt,text/plain">
-        <span id="subtitle-name" class="file-name">Aucun fichier sélectionné</span>
-      </label>
-      <div class="field field-wide">
-        <span>Vidéo source</span>
-        <div id="file-drop" class="file-drop">
-          <input id="video-file" type="file" accept="video/*" multiple hidden>
-          <button id="choose-video" class="file-button" type="button">Choisir une vidéo</button>
-          <span class="file-name">ou glisse-dépose ta vidéo ici</span>
-          <span id="file-name" class="file-name">Aucun fichier sélectionné</span>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">CF</div>
+        <div>
+          <h1>ClipFinder</h1>
+          <p>Transforme tes vidéos en Shorts.</p>
         </div>
       </div>
-      <button id="analyze" class="primary field-wide" type="submit">Analyser avec Gemini</button>
-    </form>
+      <span class="local-badge">Local · Gemini cloud</span>
+    </header>
 
-    <div class="status-row">
-      <div id="status" role="status" aria-live="polite">Importe une vidéo et configure ta clé Gemini pour commencer.</div>
-      <button id="retry-ai" class="secondary" type="button" hidden>Réessayer</button>
-    </div>
-    <div id="operation-area" hidden>
-      <progress id="operation-progress" aria-label="Opération en cours"></progress>
-      <span id="operation-label" class="file-name"></span>
-      <button id="cancel-operation" class="secondary" type="button">Annuler</button>
-    </div>
+    <nav class="tab-nav" role="tablist" aria-label="Navigation principale">
+      <button class="tab tab-active" id="tab-create" type="button" role="tab" data-tab="create" aria-selected="true" aria-controls="panel-create">Créer</button>
+      <button class="tab" id="tab-clips" type="button" role="tab" data-tab="clips" aria-selected="false" aria-controls="panel-clips" tabindex="-1">Mes clips</button>
+      <button class="tab" id="tab-library" type="button" role="tab" data-tab="library" aria-selected="false" aria-controls="panel-library" tabindex="-1">Bibliothèque</button>
+      <button class="tab" id="tab-settings" type="button" role="tab" data-tab="settings" aria-selected="false" aria-controls="panel-settings" tabindex="-1">Réglages</button>
+    </nav>
 
-    <p id="clips-help" class="file-name" hidden>Modifie les temps ou réorganise les clips avant l’export.</p>
-    <ol id="clips"></ol>
-    <section id="clip-preview-area" hidden>
-      <h2>Aperçu du segment</h2>
-      <video id="clip-preview" controls playsinline></video>
-    </section>
-    <section id="metadata-area" hidden>
-      <h2>Métadonnées du clip</h2>
-      <label class="field">Clip
-        <select id="metadata-clip" aria-label="Clip à modifier"></select>
-      </label>
-      <label class="field">Titre
-        <input id="metadata-title" type="text" maxlength="100">
-      </label>
-      <label class="field">Description
-        <textarea id="metadata-description" rows="3" maxlength="1000"></textarea>
-      </label>
-      <label class="field">Hashtags
-        <input id="metadata-hashtags" type="text" placeholder="#Shorts #Astuce">
-      </label>
-      <div class="settings-actions">
-        <button id="save-metadata" class="primary" type="button">Enregistrer dans le plan</button>
-      </div>
-    </section>
-    <label id="approve-label" hidden><input id="approve" type="checkbox"> J’ai vérifié les moments proposés</label>
-    <div id="export-area" hidden>
-      <div class="settings-actions">
-        <button id="select-all-clips" class="secondary" type="button">Tout sélectionner</button>
-        <button id="save-plan" class="secondary" type="button" disabled>Enregistrer le plan</button>
-      </div>
-      <label class="field">Qualité d’export
-        <select id="quality">
-          <option value="720">Rapide — 720 × 1280</option>
-          <option value="1080">Haute — 1080 × 1920</option>
-        </select>
-      </label>
-      <label class="field">Format de sortie
-        <select id="export-format">
-          <option value="9:16">Vertical 9:16</option>
-          <option value="1:1">Carré 1:1</option>
-          <option value="16:9">Paysage 16:9</option>
-        </select>
-      </label>
-      <details class="guide">
-        <summary>Sous-titres incrustés <span class="file-name">(optionnel, nécessite libass)</span></summary>
-        <div class="settings-content">
-          <label class="field clip-select-label"><input id="burn-subtitles" class="check-input" type="checkbox"> Intégrer les sous-titres dans la vidéo exportée</label>
-          <div class="form-grid">
-            <label class="field">Police
-              <input id="subtitle-font" type="text" value="Arial" maxlength="80" autocomplete="off">
+    <div id="status" class="status-row" role="status" aria-live="polite">Importe une vidéo et configure ta clé Gemini pour commencer.</div>
+    <button id="retry-ai" class="secondary" type="button" hidden>Réessayer</button>
+
+    <main class="content-area">
+      <section class="tab-panel" id="panel-create" data-tab-panel="create" role="tabpanel" aria-labelledby="tab-create">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Nouvelle analyse</p>
+            <h2>Crée ton Short</h2>
+            <p>Importe une vidéo, puis laisse Gemini repérer les moments forts.</p>
+          </div>
+          <span class="step-badge">Étape 1 · Importer</span>
+        </div>
+        <div class="card">
+          <form id="analyze-form" class="form-grid">
+            <label class="field">Lien YouTube <span class="file-name">(avec sous-titres)</span>
+              <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=...">
             </label>
-            <label class="field">Taille
-              <input id="subtitle-size" type="number" min="12" max="96" value="24">
+            <label class="field">Durée visée en secondes
+              <input id="duration" type="number" min="15" max="90" value="40">
             </label>
+            <label class="field field-wide clip-select-label"><input id="detect-scenes" class="check-input" type="checkbox"> Affiner les coupes avec les changements de scène (FFmpeg)</label>
+            <label class="field field-wide clip-select-label"><input id="offline-analysis" class="check-input" type="checkbox"> Réutiliser hors-ligne une analyse Gemini déjà en cache</label>
+            <label class="field field-wide">Sous-titres SRT/VTT <span class="file-name">(nécessaires pour une vidéo locale sans lien YouTube)</span>
+              <input id="subtitle-file" type="file" accept=".srt,.vtt,text/plain">
+              <span id="subtitle-name" class="file-name">Aucun fichier sélectionné</span>
+            </label>
+            <div class="field field-wide">
+              <span>Vidéo source</span>
+              <div id="file-drop" class="file-drop">
+                <input id="video-file" type="file" accept="video/*" multiple hidden>
+                <button id="choose-video" class="file-button" type="button">Choisir une vidéo</button>
+                <span class="file-name">ou glisse-dépose ta vidéo ici</span>
+                <span id="file-name" class="file-name">Aucun fichier sélectionné</span>
+              </div>
+            </div>
+            <button id="analyze" class="primary field-wide" type="submit">Analyser avec Gemini</button>
+          </form>
+        </div>
+        <div class="subtle-card"><strong>Confidentiel par défaut.</strong><span>Ta vidéo reste sur ton PC ; seul le texte de la transcription est envoyé à Gemini.</span></div>
+      </section>
+
+      <section class="tab-panel" id="panel-clips" data-tab-panel="clips" role="tabpanel" aria-labelledby="tab-clips" hidden>
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Vérification</p>
+            <h2>Mes clips</h2>
+            <p>Ajuste les moments, choisis les clips à exporter et valide ta sélection.</p>
+          </div>
+          <span class="step-badge">Étape 2 · Exporter</span>
+        </div>
+        <div id="operation-area" class="operation-card" hidden>
+          <progress id="operation-progress" aria-label="Opération en cours"></progress>
+          <span id="operation-label" class="file-name"></span>
+          <button id="cancel-operation" class="secondary" type="button">Annuler</button>
+        </div>
+        <div class="card" id="clips-card" hidden>
+          <p id="clips-help" class="file-name" hidden>Modifie les temps ou réorganise les clips avant l’export.</p>
+          <ol id="clips"></ol>
+        </div>
+        <div class="empty-note" id="clips-empty-state"><p>Les moments détectés par Gemini apparaîtront ici.</p><button class="secondary" type="button" data-go-tab="create">Importer une vidéo</button></div>
+        <section id="clip-preview-area" hidden>
+          <h2>Aperçu du segment</h2>
+          <video id="clip-preview" controls playsinline></video>
+        </section>
+        <section id="metadata-area" hidden>
+          <h2>Métadonnées du clip</h2>
+          <label class="field">Clip
+            <select id="metadata-clip" aria-label="Clip à modifier"></select>
+          </label>
+          <label class="field">Titre
+            <input id="metadata-title" type="text" maxlength="100">
+          </label>
+          <label class="field">Description
+            <textarea id="metadata-description" rows="3" maxlength="1000"></textarea>
+          </label>
+          <label class="field">Hashtags
+            <input id="metadata-hashtags" type="text" placeholder="#Shorts #Astuce">
+          </label>
+          <div class="settings-actions">
+            <button id="save-metadata" class="primary" type="button">Enregistrer dans le plan</button>
+          </div>
+        </section>
+        <label id="approve-label" hidden><input id="approve" type="checkbox"> J’ai vérifié les moments proposés</label>
+        <div id="export-area" hidden>
+          <div class="settings-actions">
+            <button id="select-all-clips" class="secondary" type="button">Tout sélectionner</button>
+            <button id="save-plan" class="secondary" type="button" disabled>Enregistrer le plan</button>
+          </div>
+          <label class="field">Qualité d’export
+            <select id="quality">
+              <option value="720">Rapide — 720 × 1280</option>
+              <option value="1080">Haute — 1080 × 1920</option>
+            </select>
+          </label>
+          <label class="field">Format de sortie
+            <select id="export-format">
+              <option value="9:16">Vertical 9:16</option>
+              <option value="1:1">Carré 1:1</option>
+              <option value="16:9">Paysage 16:9</option>
+            </select>
+          </label>
+          <details class="guide">
+            <summary>Sous-titres incrustés <span class="file-name">(optionnel, nécessite libass)</span></summary>
+            <div class="settings-content">
+              <label class="field clip-select-label"><input id="burn-subtitles" class="check-input" type="checkbox"> Intégrer les sous-titres dans la vidéo exportée</label>
+              <div class="form-grid">
+                <label class="field">Police
+                  <input id="subtitle-font" type="text" value="Arial" maxlength="80" autocomplete="off">
+                </label>
+                <label class="field">Taille
+                  <input id="subtitle-size" type="number" min="12" max="96" value="24">
+                </label>
+              </div>
+            </div>
+          </details>
+          <button id="export" class="secondary" type="button" disabled>Exporter au format choisi</button>
+        </div>
+        <div id="outputs"></div>
+      </section>
+
+      <section class="tab-panel" id="panel-library" data-tab-panel="library" role="tabpanel" aria-labelledby="tab-library" hidden>
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Tes fichiers</p>
+            <h2>Bibliothèque</h2>
+            <p>Retrouve tes Shorts, tes vidéos, tes plans et ton historique.</p>
           </div>
         </div>
-      </details>
-      <button id="export" class="secondary" type="button" disabled>Exporter au format choisi</button>
-    </div>
-    <div id="outputs"></div>
+        <div class="library-grid">
+          <details id="history-library" class="library-section">
+            <summary><span>Historique des exports</span><span id="history-count" class="category-count">0</span></summary>
+            <div class="library-content">
+              <div class="shorts-header">
+                <p id="history-summary" class="file-name">Chargement de l’historique…</p>
+                <button id="refresh-history" class="secondary" type="button">Actualiser</button>
+              </div>
+              <p id="history-empty" class="file-name">Aucun export enregistré.</p>
+              <div id="history-list"></div>
+            </div>
+          </details>
+          <details id="shorts-library" class="library-section">
+            <summary><span>Mes Shorts générés</span><span id="shorts-count" class="category-count">0</span></summary>
+            <div class="library-content">
+              <div class="shorts-header">
+                <p class="file-name">Tes exports verticaux 9:16.</p>
+                <button id="download-shorts" class="file-button" type="button" hidden>Télécharger tout (.zip)</button>
+                <button id="refresh" class="secondary" type="button">Actualiser</button>
+              </div>
+              <p id="shorts-empty" class="file-name">Aucun Short généré.</p>
+              <div id="shorts-grid" class="shorts-grid"></div>
+            </div>
+          </details>
+          <details id="plans-library" class="library-section">
+            <summary><span>Mes plans de clips</span><span id="plans-count" class="category-count">0</span></summary>
+            <div class="library-content">
+              <div class="shorts-header">
+                <p class="file-name">Retrouve tes analyses enregistrées.</p>
+                <button id="refresh-plans" class="secondary" type="button">Actualiser</button>
+              </div>
+              <p id="plans-empty" class="file-name">Aucun plan enregistré.</p>
+              <div id="plans-grid"></div>
+            </div>
+          </details>
+          <details id="uploads-library" class="library-section">
+            <summary><span>Mes vidéos importées</span><span id="uploads-count" class="category-count">0</span></summary>
+            <div class="library-content">
+              <div class="shorts-header">
+                <p class="file-name">Tes sources réutilisables.</p>
+                <button id="refresh-uploads" class="secondary" type="button">Actualiser</button>
+              </div>
+              <p id="uploads-empty" class="file-name">Aucune vidéo importée.</p>
+              <div id="uploads-grid" class="shorts-grid"></div>
+            </div>
+          </details>
+        </div>
+      </section>
 
-    <h2>Bibliothèque</h2>
-    <details id="history-library" class="library-section">
-      <summary><span>Historique des exports</span><span id="history-count" class="category-count">0</span></summary>
-      <div class="library-content">
-        <div class="shorts-header">
-          <p id="history-summary" class="file-name">Chargement de l’historique…</p>
-          <button id="refresh-history" class="secondary" type="button">Actualiser</button>
+      <section class="tab-panel" id="panel-settings" data-tab-panel="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Configuration</p>
+            <h2>Réglages</h2>
+            <p>Connecte Gemini et gère ta sauvegarde locale.</p>
+          </div>
         </div>
-        <p id="history-empty" class="file-name">Aucun export enregistré.</p>
-        <div id="history-list"></div>
-      </div>
-    </details>
-    <details id="shorts-library" class="library-section">
-      <summary><span>Mes Shorts générés</span><span id="shorts-count" class="category-count">0</span></summary>
-      <div class="library-content">
-        <div class="shorts-header">
-          <p class="file-name">Tes exports verticaux 9:16.</p>
-          <button id="download-shorts" class="file-button" type="button" hidden>Télécharger tout (.zip)</button>
-          <button id="refresh" class="secondary" type="button">Actualiser</button>
-        </div>
-        <p id="shorts-empty" class="file-name">Aucun Short généré.</p>
-        <div id="shorts-grid" class="shorts-grid"></div>
-      </div>
-    </details>
-    <details id="plans-library" class="library-section">
-      <summary><span>Mes plans de clips</span><span id="plans-count" class="category-count">0</span></summary>
-      <div class="library-content">
-        <div class="shorts-header">
-          <p class="file-name">Retrouve tes analyses enregistrées.</p>
-          <button id="refresh-plans" class="secondary" type="button">Actualiser</button>
-        </div>
-        <p id="plans-empty" class="file-name">Aucun plan enregistré.</p>
-        <div id="plans-grid"></div>
-      </div>
-    </details>
-    <details id="uploads-library" class="library-section">
-      <summary><span>Mes vidéos importées</span><span id="uploads-count" class="category-count">0</span></summary>
-      <div class="library-content">
-        <div class="shorts-header">
-          <p class="file-name">Tes sources réutilisables.</p>
-          <button id="refresh-uploads" class="secondary" type="button">Actualiser</button>
-        </div>
-        <p id="uploads-empty" class="file-name">Aucune vidéo importée.</p>
-        <div id="uploads-grid" class="shorts-grid"></div>
-      </div>
-    </details>
-  </main>
+        <details class="guide" id="gemini-settings">
+          <summary>Réglages IA — Gemini cloud</summary>
+          <div class="settings-content">
+            <p class="file-name">Le meilleur modèle Gemini disponible pour ta clé est choisi automatiquement. Aucun modèle local n’est utilisé.</p>
+            <label class="field">Clé API Gemini
+              <input id="gemini-key" type="password" autocomplete="off" placeholder="Colle ta clé API Gemini">
+            </label>
+            <div class="settings-actions">
+              <button id="save-gemini-key" class="secondary" type="button">Enregistrer la clé</button>
+              <button id="test-gemini" class="secondary" type="button">Tester la connexion</button>
+              <button id="remove-gemini-key" class="danger" type="button" hidden>Retirer la clé</button>
+            </div>
+            <p id="gemini-status" class="file-name" role="status">Vérification de la clé…</p>
+          </div>
+        </details>
+        <details class="guide" id="backup-settings">
+          <summary>Sauvegarde locale</summary>
+          <div class="settings-content">
+            <p class="file-name">Exporte les réglages non secrets, les plans, les métadonnées, l’historique et le cache. Les vidéos et les clés API sont exclues.</p>
+            <div class="settings-actions">
+              <button id="backup-download" class="secondary" type="button">Télécharger la sauvegarde (.zip)</button>
+              <button id="cache-clear" class="secondary" type="button">Vider le cache</button>
+            </div>
+            <label class="field">Fichier de sauvegarde ZIP
+              <input id="backup-file" type="file" accept=".zip,application/zip">
+            </label>
+            <div class="settings-actions">
+              <button id="backup-restore" class="secondary" type="button" disabled>Restaurer la sauvegarde</button>
+            </div>
+            <p id="backup-status" class="file-name" role="status">La restauration ne modifie pas les vidéos importées.</p>
+          </div>
+        </details>
+      </section>
+    </main>
+    <footer class="app-footer">ClipFinder · Tes vidéos restent locales, l’analyse utilise Gemini cloud.</footer>
+  </div>
 
   <script>
     const form = document.getElementById('analyze-form');
@@ -331,7 +617,7 @@
 
     function showStatus(message, isError = false) {
       statusBox.textContent = message;
-      statusBox.className = isError ? 'error' : '';
+      statusBox.className = isError ? 'status-row error' : 'status-row';
     }
 
     function setGeminiStatus(message, isError = false, success = false) {
@@ -548,6 +834,8 @@
         planDuration = 0;
         clipsBox.replaceChildren();
         clipsHelp.hidden = true;
+        document.getElementById('clips-card').hidden = true;
+        document.getElementById('clips-empty-state').hidden = false;
       }
       updateExportState();
     }
@@ -624,6 +912,8 @@
     function renderClips() {
       clipsBox.replaceChildren();
       clipsHelp.hidden = currentClips.length === 0;
+      document.getElementById('clips-card').hidden = currentClips.length === 0;
+      document.getElementById('clips-empty-state').hidden = currentClips.length > 0;
       approveLabel.hidden = currentClips.length === 0;
       exportArea.hidden = currentClips.length === 0;
       currentClips.forEach((clip, index) => {
@@ -844,6 +1134,7 @@
       const generation = ++planGeneration;
       const operation = beginOperation('analyze');
       if (!operation) return;
+      showTab('clips');
       showStatus('Analyse Gemini cloud en cours… 60 secondes maximum.');
       try {
         const response = await apiFetch('/api/analyze', {
@@ -965,6 +1256,7 @@
       renderClips();
       approveLabel.hidden = false;
       exportArea.hidden = false;
+      showTab('clips');
       showStatus(`Plan ouvert : ${plan.name}`);
     }
 
@@ -1039,6 +1331,7 @@
           fileInput.value = '';
           fileName.textContent = video.name;
           invalidatePlan(true);
+          showTab('create');
           showStatus(`Vidéo prête : ${video.name}`);
         });
         const remove = document.createElement('button');
@@ -1283,6 +1576,48 @@
     loadShorts().catch((error) => showStatus(error.message, true));
     loadUploads().catch((error) => showStatus(error.message, true));
     loadPlans().catch((error) => showStatus(error.message, true));
+  </script>
+
+  <script>
+    const tabButtons = Array.from(document.querySelectorAll('.tab[data-tab]'));
+    const tabPanels = Array.from(document.querySelectorAll('.tab-panel[data-tab-panel]'));
+
+    function showTab(tabId) {
+      if (!tabPanels.some((panel) => panel.dataset.tabPanel === tabId)) return;
+      tabButtons.forEach((button) => {
+        const selected = button.dataset.tab === tabId;
+        button.classList.toggle('tab-active', selected);
+        button.setAttribute('aria-selected', String(selected));
+        button.tabIndex = selected ? 0 : -1;
+      });
+      tabPanels.forEach((panel) => {
+        const selected = panel.dataset.tabPanel === tabId;
+        panel.hidden = !selected;
+        panel.setAttribute('aria-hidden', String(!selected));
+      });
+    }
+
+    tabButtons.forEach((button, index) => {
+      button.addEventListener('click', () => showTab(button.dataset.tab));
+      button.addEventListener('keydown', (event) => {
+        let nextIndex = null;
+        if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabButtons.length;
+        if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabButtons.length) % tabButtons.length;
+        if (event.key === 'Home') nextIndex = 0;
+        if (event.key === 'End') nextIndex = tabButtons.length - 1;
+        if (nextIndex === null) return;
+        event.preventDefault();
+        const nextButton = tabButtons[nextIndex];
+        showTab(nextButton.dataset.tab);
+        nextButton.focus();
+      });
+    });
+
+    document.querySelectorAll('[data-go-tab]').forEach((button) => {
+      button.addEventListener('click', () => showTab(button.dataset.goTab));
+    });
+
+    showTab('create');
   </script>
 </body>
 </html>
