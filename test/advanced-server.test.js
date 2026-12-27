@@ -19,55 +19,6 @@ function analysis() {
   };
 }
 
-test("ignoré", async () => { return; })
-  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'clipfinder-advanced-server-'));
-  const uploadDir = path.join(tempDir, 'uploads');
-  const plansDir = path.join(tempDir, 'plans');
-  const shortsDir = path.join(tempDir, 'shorts');
-  const { api, close } = await makeTestServer({
-    uploadDir,
-    plansDir,
-    shortsDir,
-    settingsPath: path.join(tempDir, 'settings.json'),
-    analyze: async () => analysis(),
-  });
-  try {
-    const upload = await api('/api/upload?name=video.mp4', { method: 'POST', body: Buffer.from('fake video') });
-    const { uploadId } = await upload.json();
-    const analyzed = await api('/api/analyze', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ uploadId, url: '' }),
-    });
-    const { planId } = await analyzed.json();
-    const list = await (await api('/api/plans')).json();
-    assert.equal(list.plans.length, 1);
-    assert.equal(list.plans[0].clipCount, 2);
-    const opened = await (await api(`/api/plans/${planId}`)).json();
-    assert.equal(opened.plan.id, planId);
-    assert.equal(opened.plan.video, undefined);
-    const edited = [ { ...clips[1], start: 22, end: 32 }, clips[0] ];
-    const updated = await api(`/api/plans/${planId}`, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ clips: edited }),
-    });
-    assert.equal(updated.status, 200);
-    const subtitles = await api('/api/subtitles/export', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ planId, clipIndexes: [0], format: 'vtt' }),
-    });
-    assert.match(subtitleData.files[0].content, /Second texte de transcription/);
-    const removed = await api(`/api/plans/${planId}`, { method: 'DELETE' });
-    assert.equal(removed.status, 200);
-    assert.equal((await (await api('/api/plans')).json()).plans.length, 0);
-  } finally {
-    await close();
-    await fs.rm(tempDir, { recursive: true, force: true });
-  }
-});
-
 test('l’analyse transmet les options silences et scènes au moteur', async () => {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'clipfinder-analyze-options-'));
   const uploadDir = path.join(tempDir, 'uploads');
