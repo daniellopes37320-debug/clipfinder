@@ -516,8 +516,6 @@ export function createServer({
       if (req.method === 'POST' && url.pathname === '/api/analyze') {
         const body = await readJson(req);
         if (body.video || body.plan) throw httpError(400, 'Utilise uploadId, sans chemin ni plan fourni par le navigateur.');
-        if (body.subtitle !== undefined && typeof body.subtitle !== 'string') throw httpError(400, 'Contenu de sous-titres invalide.');
-        if (typeof body.subtitle === 'string' && body.subtitle.length > 100000) throw httpError(413, 'Fichier de sous-titres trop volumineux.');
         const upload = await resolveUpload(uploadDir, body.uploadId);
         const cacheKey = await createAnalysisKey(upload, {
           url: body.url,
@@ -526,7 +524,6 @@ export function createServer({
           localTranscription: body.localTranscription === true,
           detectSilences: body.detectSilences === true,
           detectScenes: body.detectScenes === true,
-          subtitle: body.subtitle || '',
         });
         const offline = body.offline === true;
         const cachedResult = await getCachedAnalysis(cachePath, cacheKey);
@@ -543,8 +540,6 @@ export function createServer({
             localTranscription: body.localTranscription === true,
             detectSilences: body.detectSilences === true,
             detectScenes: body.detectScenes === true,
-            subtitle: body.subtitle || '',
-            subtitleName: typeof body.subtitleName === 'string' ? body.subtitleName.slice(0, 200) : '',
             cloudOnly: true,
             signal,
           }), Number.isFinite(Number(analysisTimeoutMs)) && Number(analysisTimeoutMs) > 0 ? Number(analysisTimeoutMs) : 60000, 'analyse cloud');

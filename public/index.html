@@ -235,7 +235,7 @@
     .guide summary:hover, .library-section summary:hover { background: rgba(27, 42, 69, .65); }
     .settings-content, .library-content { display: grid; gap: 14px; padding: 0 18px 18px; }
     .settings-content > p:first-child { margin: 0; }
-    #gemini-status, #backup-status { margin: 0; }
+    #gemini-status { margin: 0; }
     .operation-card { display: grid; gap: 10px; padding: 16px 18px; border: 1px solid rgba(139, 92, 246, .35); border-radius: 14px; background: var(--accent-soft); }
     #operation-progress { width: 100%; accent-color: var(--accent-2); }
     #cancel-operation { justify-self: start; }
@@ -327,15 +327,6 @@
             <label class="field">Lien YouTube <span class="file-name">(avec sous-titres)</span>
               <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=...">
             </label>
-            <label class="field">Durée visée en secondes
-              <input id="duration" type="number" min="15" max="90" value="40">
-            </label>
-            <label class="field field-wide clip-select-label"><input id="detect-scenes" class="check-input" type="checkbox"> Affiner les coupes avec les changements de scène (FFmpeg)</label>
-            <label class="field field-wide clip-select-label"><input id="offline-analysis" class="check-input" type="checkbox"> Réutiliser hors-ligne une analyse Gemini déjà en cache</label>
-            <label class="field field-wide">Sous-titres SRT/VTT <span class="file-name">(nécessaires pour une vidéo locale sans lien YouTube)</span>
-              <input id="subtitle-file" type="file" accept=".srt,.vtt,text/plain">
-              <span id="subtitle-name" class="file-name">Aucun fichier sélectionné</span>
-            </label>
             <div class="field field-wide">
               <span>Vidéo source</span>
               <div id="file-drop" class="file-drop">
@@ -369,7 +360,7 @@
           <p id="clips-help" class="file-name" hidden>Modifie les temps ou réorganise les clips avant l’export.</p>
           <ol id="clips"></ol>
         </div>
-        <div class="empty-note" id="clips-empty-state"><p>Les moments détectés par Gemini apparaîtront ici.</p><button class="secondary" type="button" data-go-tab="create">Importer une vidéo</button></div>
+        <div class="empty-note" id="clips-empty-state"><p>Les moments détectés par Gemini apparaîtront ici.</p><button class="secondary" type="button" id="clips-empty-create">Importer une vidéo</button></div>
         <section id="clip-preview-area" hidden>
           <h2>Aperçu du segment</h2>
           <video id="clip-preview" controls playsinline></video>
@@ -398,33 +389,6 @@
             <button id="select-all-clips" class="secondary" type="button">Tout sélectionner</button>
             <button id="save-plan" class="secondary" type="button" disabled>Enregistrer le plan</button>
           </div>
-          <label class="field">Qualité d’export
-            <select id="quality">
-              <option value="720">Rapide — 720 × 1280</option>
-              <option value="1080">Haute — 1080 × 1920</option>
-            </select>
-          </label>
-          <label class="field">Format de sortie
-            <select id="export-format">
-              <option value="9:16">Vertical 9:16</option>
-              <option value="1:1">Carré 1:1</option>
-              <option value="16:9">Paysage 16:9</option>
-            </select>
-          </label>
-          <details class="guide">
-            <summary>Sous-titres incrustés <span class="file-name">(optionnel, nécessite libass)</span></summary>
-            <div class="settings-content">
-              <label class="field clip-select-label"><input id="burn-subtitles" class="check-input" type="checkbox"> Intégrer les sous-titres dans la vidéo exportée</label>
-              <div class="form-grid">
-                <label class="field">Police
-                  <input id="subtitle-font" type="text" value="Arial" maxlength="80" autocomplete="off">
-                </label>
-                <label class="field">Taille
-                  <input id="subtitle-size" type="number" min="12" max="96" value="24">
-                </label>
-              </div>
-            </div>
-          </details>
           <button id="export" class="secondary" type="button" disabled>Exporter au format choisi</button>
         </div>
         <div id="outputs"></div>
@@ -510,23 +474,6 @@
             <p id="gemini-status" class="file-name" role="status">Vérification de la clé…</p>
           </div>
         </details>
-        <details class="guide" id="backup-settings">
-          <summary>Sauvegarde locale</summary>
-          <div class="settings-content">
-            <p class="file-name">Exporte les réglages non secrets, les plans, les métadonnées, l’historique et le cache. Les vidéos et les clés API sont exclues.</p>
-            <div class="settings-actions">
-              <button id="backup-download" class="secondary" type="button">Télécharger la sauvegarde (.zip)</button>
-              <button id="cache-clear" class="secondary" type="button">Vider le cache</button>
-            </div>
-            <label class="field">Fichier de sauvegarde ZIP
-              <input id="backup-file" type="file" accept=".zip,application/zip">
-            </label>
-            <div class="settings-actions">
-              <button id="backup-restore" class="secondary" type="button" disabled>Restaurer la sauvegarde</button>
-            </div>
-            <p id="backup-status" class="file-name" role="status">La restauration ne modifie pas les vidéos importées.</p>
-          </div>
-        </details>
       </section>
     </main>
     <footer class="app-footer">ClipFinder · Tes vidéos restent locales, l’analyse utilise Gemini cloud.</footer>
@@ -543,11 +490,6 @@
     const exportButton = document.getElementById('export');
     const selectAllClipsButton = document.getElementById('select-all-clips');
     const savePlanButton = document.getElementById('save-plan');
-    const quality = document.getElementById('quality');
-    const exportFormatSelect = document.getElementById('export-format');
-    const burnSubtitlesInput = document.getElementById('burn-subtitles');
-    const subtitleFontInput = document.getElementById('subtitle-font');
-    const subtitleSizeInput = document.getElementById('subtitle-size');
     const metadataArea = document.getElementById('metadata-area');
     const metadataClipSelect = document.getElementById('metadata-clip');
     const metadataTitleInput = document.getElementById('metadata-title');
@@ -561,10 +503,6 @@
     const fileDrop = document.getElementById('file-drop');
     const analyzeButton = document.getElementById('analyze');
     const urlInput = document.getElementById('url');
-    const durationInput = document.getElementById('duration');
-    const detectScenesInput = document.getElementById('detect-scenes');
-    const subtitleFileInput = document.getElementById('subtitle-file');
-    const subtitleName = document.getElementById('subtitle-name');
     const operationArea = document.getElementById('operation-area');
     const operationProgress = document.getElementById('operation-progress');
     const operationLabel = document.getElementById('operation-label');
@@ -590,12 +528,6 @@
     const uploadsEmpty = document.getElementById('uploads-empty');
     const uploadsCount = document.getElementById('uploads-count');
     const refreshUploadsButton = document.getElementById('refresh-uploads');
-    const offlineAnalysisInput = document.getElementById('offline-analysis');
-    const backupDownloadButton = document.getElementById('backup-download');
-    const backupFileInput = document.getElementById('backup-file');
-    const backupRestoreButton = document.getElementById('backup-restore');
-    const backupStatus = document.getElementById('backup-status');
-    const cacheClearButton = document.getElementById('cache-clear');
     const historyList = document.getElementById('history-list');
     const historyEmpty = document.getElementById('history-empty');
     const historyCount = document.getElementById('history-count');
@@ -775,7 +707,7 @@
       clipsBox.querySelectorAll('.clip-select, .clip-time, .clip-action').forEach((input) => { input.disabled = exporting; });
       savePlanButton.disabled = Boolean(activeOperation) || !planId || !planDirty;
       exportButton.disabled = Boolean(activeOperation) || !planId || !approve.checked || count === 0;
-      exportButton.textContent = count ? `Exporter ${count} clip${count > 1 ? 's' : ''} en ${exportFormatSelect.value}` : 'Sélectionne au moins un clip';
+      exportButton.textContent = count ? `Exporter ${count} clip${count > 1 ? 's' : ''}` : 'Sélectionne au moins un clip';
     }
 
     function beginOperation(type) {
@@ -1032,7 +964,6 @@
     });
 
     approve.addEventListener('change', updateExportState);
-    exportFormatSelect.addEventListener('change', updateExportState);
     selectAllClipsButton.addEventListener('click', () => {
       if (activeOperation?.type === 'export') return;
       clipsBox.querySelectorAll('.clip-select').forEach((input) => { input.checked = true; });
@@ -1090,110 +1021,6 @@
       if (files.length) handleVideoFiles(files).catch((error) => showStatus(error.message, true));
     });
 
-    function clearSubtitleSelection() {
-      selectedSubtitle = null;
-      subtitleFileInput.value = '';
-      subtitleName.textContent = 'Aucun fichier sélectionné';
-    }
-
-    subtitleFileInput.addEventListener('change', async () => {
-      const file = subtitleFileInput.files[0];
-      if (!file) {
-        clearSubtitleSelection();
-        return;
-      }
-      if (file.size > 100000) {
-        clearSubtitleSelection();
-        showStatus('Le fichier de sous-titres est trop volumineux.', true);
-        return;
-      }
-      try {
-        const content = await file.text();
-        if (content.length > 100000) throw new Error('Contenu de sous-titres trop volumineux.');
-        selectedSubtitle = { name: file.name, content };
-        subtitleName.textContent = file.name;
-      } catch (error) {
-        clearSubtitleSelection();
-        showStatus(error.message, true);
-      }
-    });
-
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      if (!selectedUploadId) {
-        showStatus('Choisis d’abord une vidéo source.', true);
-        return;
-      }
-      if (!geminiConfigured) {
-        document.getElementById('gemini-settings').open = true;
-        setGeminiStatus('Enregistre ta clé API Gemini avant de lancer l’analyse.', true);
-        showStatus('Une clé Gemini est nécessaire pour l’analyse cloud.', true);
-        return;
-      }
-      invalidatePlan(true);
-      const generation = ++planGeneration;
-      const operation = beginOperation('analyze');
-      if (!operation) return;
-      showTab('clips');
-      showStatus('Analyse Gemini cloud en cours… 60 secondes maximum.');
-      try {
-        const response = await apiFetch('/api/analyze', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            url: urlInput.value,
-            uploadId: selectedUploadId,
-            duration: Number(durationInput.value),
-            count: 3,
-            detectScenes: detectScenesInput.checked,
-            offline: offlineAnalysisInput.checked,
-            subtitle: selectedSubtitle?.content || '',
-            subtitleName: selectedSubtitle?.name || '',
-          }),
-          signal: operation.controller.signal,
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Analyse impossible.');
-        if (activeOperation !== operation || generation !== planGeneration) return;
-        planId = data.planId;
-        planDirty = false;
-        currentClips = data.clips.map((clip) => ({ ...clip }));
-        planDuration = Number(data.duration) || Math.max(0, ...currentClips.map((clip) => Number(clip.end) || 0));
-        renderClips();
-        approve.checked = false;
-        approveLabel.hidden = false;
-        exportArea.hidden = false;
-        retryAiButton.hidden = true;
-        showStatus(`Analyse Gemini terminée : ${data.clips.length} moments proposés. ${data.notice || ''}`);
-        loadPlans().catch(() => {});
-      } catch (error) {
-        if (error.name !== 'AbortError') {
-          showStatus(error.message, true);
-          retryAiButton.hidden = false;
-        }
-      } finally {
-        endOperation(operation);
-      }
-    });
-
-    retryAiButton.addEventListener('click', () => {
-      if (!activeOperation) form.requestSubmit();
-    });
-
-    async function saveCurrentPlan() {
-      if (!planId || !planDirty) return;
-      const response = await apiFetch(`/api/plans/${encodeURIComponent(planId)}`, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ clips: currentClips }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Enregistrement impossible.');
-      planDirty = false;
-      updateExportState();
-      showStatus('Plan enregistré.');
-      await loadPlans().catch(() => {});
-    }
 
     savePlanButton.addEventListener('click', async () => {
       try {
@@ -1332,6 +1159,7 @@
           fileName.textContent = video.name;
           invalidatePlan(true);
           showTab('create');
+    document.getElementById('clips-empty-create').addEventListener('click', () => showTab('create'));
           showStatus(`Vidéo prête : ${video.name}`);
         });
         const remove = document.createElement('button');
@@ -1439,7 +1267,7 @@
         const response = await apiFetch('/api/export', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ planId, approve: true, quality: quality.value, format: exportFormatSelect.value, burnSubtitles: burnSubtitlesInput.checked, fontName: subtitleFontInput.value, fontSize: Number(subtitleSizeInput.value), clipIndexes, clips: currentClips, requestId: operation.requestId }),
+          body: JSON.stringify({ planId, approve: true, quality: '720', format: '9:16', burnSubtitles: false, fontName: 'Arial', fontSize: 24, clipIndexes, clips: currentClips, requestId: operation.requestId }),
           signal: operation.controller.signal,
         });
         const data = await response.json();
@@ -1492,111 +1320,6 @@
       }
     });
 
-    backupFileInput.addEventListener('change', () => {
-      backupRestoreButton.disabled = !backupFileInput.files[0];
-      backupStatus.textContent = backupFileInput.files[0] ? `Archive sélectionnée : ${backupFileInput.files[0].name}` : 'La restauration ne modifie pas les vidéos importées.';
-    });
-
-    backupDownloadButton.addEventListener('click', async () => {
-      backupDownloadButton.disabled = true;
-      try {
-        const response = await apiFetch('/api/backup', { method: 'POST' });
-        if (!response.ok) {
-          const data = await response.json().catch(() => ({}));
-          throw new Error(data.error || 'Sauvegarde ZIP impossible à créer.');
-        }
-        const blob = await response.blob();
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        const disposition = response.headers.get('content-disposition') || '';
-        link.href = url;
-        link.download = disposition.match(/filename="([^"]+)"/)?.[1] || 'clipfinder-backup.zip';
-        document.body.append(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        backupStatus.textContent = 'Sauvegarde ZIP téléchargée.';
-      } catch (error) {
-        backupStatus.textContent = error.message;
-        showStatus(error.message, true);
-      } finally {
-        backupDownloadButton.disabled = false;
-      }
-    });
-
-    backupRestoreButton.addEventListener('click', async () => {
-      const file = backupFileInput.files[0];
-      if (!file) return;
-      if (file.size > 50 * 1024 * 1024) {
-        backupStatus.textContent = 'Archive trop volumineuse (50 Mo maximum).';
-        return;
-      }
-      backupRestoreButton.disabled = true;
-      try {
-        const response = await apiFetch('/api/backup/restore', {
-          method: 'POST',
-          headers: { 'content-type': 'application/zip' },
-          body: file,
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Restauration impossible.');
-        backupStatus.textContent = `Restauration terminée : ${data.plans} plan(s), ${data.history} historique(s), ${data.cache} cache(s).`;
-        showStatus('Sauvegarde restaurée. Les vidéos importées n’ont pas été modifiées.');
-        await Promise.allSettled([loadPlans(), loadHistory()]);
-      } catch (error) {
-        backupStatus.textContent = error.message;
-        showStatus(error.message, true);
-      } finally {
-        backupRestoreButton.disabled = !backupFileInput.files[0];
-      }
-    });
-
-    cacheClearButton.addEventListener('click', async () => {
-      if (!window.confirm('Vider le cache local des analyses ?')) return;
-      cacheClearButton.disabled = true;
-      try {
-        const response = await apiFetch('/api/cache', { method: 'DELETE' });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Impossible de vider le cache.');
-        showStatus('Cache local vidé.');
-      } catch (error) {
-        showStatus(error.message, true);
-      } finally {
-        cacheClearButton.disabled = false;
-      }
-    });
-
-    refreshHistoryButton.addEventListener('click', () => loadHistory().catch((error) => showStatus(error.message, true)));
-    refreshButton.addEventListener('click', () => loadShorts().catch((error) => showStatus(error.message, true)));
-    refreshPlansButton.addEventListener('click', () => loadPlans().catch((error) => showStatus(error.message, true)));
-    refreshUploadsButton.addEventListener('click', () => loadUploads().catch((error) => showStatus(error.message, true)));
-
-    loadGeminiSettings().catch((error) => setGeminiStatus(error.message, true));
-    loadHistory().catch((error) => showStatus(error.message, true));
-    loadShorts().catch((error) => showStatus(error.message, true));
-    loadUploads().catch((error) => showStatus(error.message, true));
-    loadPlans().catch((error) => showStatus(error.message, true));
-  </script>
-
-  <script>
-    const tabButtons = Array.from(document.querySelectorAll('.tab[data-tab]'));
-    const tabPanels = Array.from(document.querySelectorAll('.tab-panel[data-tab-panel]'));
-
-    function showTab(tabId) {
-      if (!tabPanels.some((panel) => panel.dataset.tabPanel === tabId)) return;
-      tabButtons.forEach((button) => {
-        const selected = button.dataset.tab === tabId;
-        button.classList.toggle('tab-active', selected);
-        button.setAttribute('aria-selected', String(selected));
-        button.tabIndex = selected ? 0 : -1;
-      });
-      tabPanels.forEach((panel) => {
-        const selected = panel.dataset.tabPanel === tabId;
-        panel.hidden = !selected;
-        panel.setAttribute('aria-hidden', String(!selected));
-      });
-    }
-
     tabButtons.forEach((button, index) => {
       button.addEventListener('click', () => showTab(button.dataset.tab));
       button.addEventListener('keydown', (event) => {
@@ -1613,9 +1336,6 @@
       });
     });
 
-    document.querySelectorAll('[data-go-tab]').forEach((button) => {
-      button.addEventListener('click', () => showTab(button.dataset.goTab));
-    });
 
     showTab('create');
   </script>

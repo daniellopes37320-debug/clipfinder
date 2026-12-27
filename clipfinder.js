@@ -29,7 +29,7 @@ function formatTime(seconds) {
 
 function usage() {
   console.log(`Usage :
-  node clipfinder.js analyze [--url <lien-youTube>] --video <fichier-source> [--duration 40] [--count 3] [--detect-scenes] [--subtitles <fichier-srt-vtt>] [--out clipfinder-plan.json]
+  node clipfinder.js analyze [--url <lien-youTube>] --video <fichier-source> [--duration 40] [--count 3] [--detect-scenes] [--out clipfinder-plan.json]
   node clipfinder.js export --plan clipfinder-plan.json --video <fichier-source> --out ./shorts --quality 720 --format 9:16 --burn-subtitles --approve
   node clipfinder.js subtitles --plan clipfinder-plan.json --format srt --out ./subtitles`);
 }
@@ -43,17 +43,12 @@ async function main() {
     const target = Number(option(args, 'duration', '40'));
     const count = Number(option(args, 'count', '3'));
     if (!video) throw new Error('Option --video requise pour lire la durée et les dimensions de la source.');
-    const subtitlePath = option(args, 'subtitles');
-    const subtitle = subtitlePath ? await fs.readFile(subtitlePath, 'utf8') : '';
-    if (subtitle.length > 100000) throw new Error('Fichier de sous-titres trop volumineux (100000 caractères maximum).');
     const { plan, mode, clips, notice } = await analyzeVideo({
       url,
       video,
       target,
       count,
       detectScenes: hasFlag(args, 'detect-scenes'),
-      subtitle,
-      subtitleName: subtitlePath ? path.basename(subtitlePath) : '',
       cloudOnly: true,
     });
     if (notice) console.warn(notice);

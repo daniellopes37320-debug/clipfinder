@@ -33,10 +33,10 @@ Le modèle est choisi automatiquement parmi les modèles Gemini Flash compatible
 ### 2. Importer et analyser
 
 1. Choisis ou glisse-dépose ta vidéo source.
-2. Ajoute son lien YouTube si elle a des sous-titres, ou importe un fichier SRT/VTT pour une vidéo locale.
+2. Ajoute son lien YouTube si elle a des sous-titres.
 3. Clique sur **Analyser avec Gemini**.
 
-La transcription est envoyée à Gemini pour choisir les moments forts ; la vidéo elle-même reste sur ton PC. Sans clé Gemini, sans transcription YouTube ou sans fichier SRT/VTT, l’analyse refuse clairement l’opération au lieu de produire des moments estimés localement.
+La transcription est envoyée à Gemini pour choisir les moments forts ; la vidéo elle-même reste sur ton PC. Sans clé Gemini ou sans transcription YouTube, l’analyse refuse clairement l’opération au lieu de produire des moments estimés localement.
 
 L’analyse est limitée à **60 secondes**. En cas de dépassement, le serveur annule les appels en cours et affiche un message d’expiration. Il n’y a aucun repli Mistral, Whisper ou local dans le parcours web.
 
@@ -56,10 +56,6 @@ La section **Sauvegarde locale** télécharge une archive ZIP contenant les rég
 
 La catégorie **Historique des exports** présente les exports terminés, annulés ou en échec, avec les clips, la durée et la taille. Les miniatures des vidéos et des Shorts peuvent être rechargées à une position précise. Le cache conserve 100 analyses Gemini pendant 7 jours maximum ; le mode hors-ligne ne réutilise que des résultats cloud déjà en cache et refuse une analyse absente au lieu d’appeler un service local.
 
-## Sous-titres SRT/VTT
-
-Pour une vidéo locale sans lien YouTube avec sous-titres, choisis un fichier `.srt` ou `.vtt` avant l’analyse. Son contenu est lu localement puis transmis à Gemini avec la demande d’analyse. Les cues sont conservés dans le plan lorsque c’est possible.
-
 ## Clé API et confidentialité
 
 Sous Windows, la clé Gemini est chiffrée avec DPAPI pour le compte utilisateur dans `tmp/settings.json`, qui est ignoré par Git. Sur les autres systèmes, elle reste active pour la session du serveur sauf si tu la définis avec `GEMINI_API_KEY` dans l’environnement.
@@ -69,10 +65,8 @@ Le serveur refuse les hôtes non locaux et les requêtes sans token de sécurit�
 ## CLI
 
 ```bash
-node clipfinder.js analyze --url "https://www.youtube.com/watch?v=VIDEO_ID" --video "/chemin/vers/ma-video.mp4" --duration 40
-node clipfinder.js analyze --video "/chemin/vers/ma-video-locale.mp4" --subtitles "/chemin/vers/sous-titres.srt"
-node clipfinder.js export --plan clipfinder-plan.json --video "/chemin/vers/ma-video.mp4" --out ./shorts --quality 720 --approve
-node clipfinder.js subtitles --plan clipfinder-plan.json --format vtt --out ./subtitles
+node clipfinder.js analyze --url "https://www.youtube.com/watch?v=VIDEO_ID" --video "/chemin/vers/ma-video.mp4"
+node clipfinder.js export --plan clipfinder-plan.json --video "/chemin/vers/ma-video.mp4" --out ./shorts --approve
 ```
 
 Le CLI utilise aussi `cloudOnly: true` pour l’analyse Gemini. La commande `export` exige `--approve` après relecture du plan.

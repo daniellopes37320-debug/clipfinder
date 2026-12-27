@@ -1,0 +1,154 @@
+diff --git a/public/index.html b/public/index.html
+index 1a2b3c5..6d7e8f9 100644
+--- a/public/index.html
++++ b/public/index.html
+@@ -130,10 +130,32 @@
+   </head>
+   <body>
+-  <main>
+    <div class="tab-nav" role="tablist" aria-label="Sections principales">
+      <div class="tab tab-active" data-tab="home" role="tab" aria-controls="home" aria-selected="true">Accueil</div>
+      <div class="tab" data-tab="create" role="tab" aria-controls="create" aria-selected="false">Créer</div>
+      <div class="tab" data-tab="library" role="tab" aria-controls="library" aria-selected="false">Bibliothèque</div>
+      <div class="tab" data-tab="settings" role="tab" aria-controls="settings" aria-selected="false">Paramètres</div>
+    </div>
+   <div class="content-area" id="content-area">
+-    <!-- === HOME TAB (original visible content) === -->
+-    <div class="tab-panel active" id="home" role="tabpanel" aria-label="Tableau de bord">
++    <!-- === HOME TAB PANEL === -->
++    <div class="tab-panel active" id="home" role="tabpanel" aria-label="Tableau de bord">
+       <div class="card">
+         <div class="section-header">
+           <h3>Statut actuel</h3>
+         </div>
+@@ -550,7 +573,7 @@
+           </section>
+           <section id="export-area" hidden>
+             <div class="settings-actions">
+               <button id="select-all-clips" class="secondary" type="button">Tout sélectionner</button>
+               <button id="save-plan" class="secondary" type="button" disabled>Enregistrer le plan</button>
+             </div>
+-          </div>
++          </div>
++            </div>
++          <div id="export-area" hidden>
++            <div class="settings-actions">
++              <button id="select-all-clips" class="secondary" type="button">Tout sélectionner</button>
++              <button id="save-plan" class="secondary" type="button" disabled>Enregistrer le plan</button>
++            </div>
++            <label class="field">Qualité d'export
++              <select id="quality">
++                <option value="720">Rapide — 720 × 1280</option>
++                <option value="1080">Haute — 1080 × 1920</option>
++              </select>
++            </label>
++            <label class="field">Format de sortie
++              <select id="export-format">
++                <option value="9:16">Vertical 9:16</option>
++                <option value="1:1">Carré 1:1</option>
++                <option value="16:9">Paysage 16:9</option>
++              </select>
++              </label>
++            <details class="guide">
++              <summary>Sous-titres incrustés <span class="file-name">(optionnel, nécessite libass)</span></summary>
++              <div class="settings-content">
++                <label class="field clip-select-label"><input id="burn-subtitles" class="check-input" type="checkbox"> Intégrer les sous-titres dans la vidéo exportée</label>
++                <div class="form-grid">
++                  <label class="field">Police <input id="subtitle-font" type="text" value="Arial" maxlength="80" autocomplete="off"></label>
++                  <label class="field">Taille <input id="subtitle-size" type="number" min="12" max="96" value="24"></label>
++                </div>
++              </div>
++            </details>
++              <button id="export" class="secondary" type="button" disabled>Exporter au format choisi</button>
++              </div>
++            </div>
+         </div>
+         <div id="outputs"></div>
+-    </div>
++    </div>
+     </div>
+
+@@ -140,3 +140,28 @@
+  </div>
+  <script>
+-    loadGeminiSettings().catch((error) => setGeminiStatus(error.message, true));
+-    loadHistory().catch((error) => showStatus(error.message, true));
+-    loadShorts().catch((error) => showStatus(error.message, true));
+-    loadUploads().catch((error) => showStatus(error.message, true));
+-    loadPlans().catch((error) => showStatus(error.message, true));
+    // Stub - actual API call would happen via existing code
+    const geminiStatus = document.getElementById('gemini-status');
+    if (geminiStatus) {
+      geminiStatus.textContent = 'Clé Gemini non configurée. Ajoute ta clé dans l\'onglet Paramètres.';
+    }
+-    loadGeminiSettings();
+-    loadHistory();
+-    loadShorts();
+-    loadUploads();
+-    loadPlans();
+  </script>
++    // Tab navigation logic
++    const tabNav = document.querySelector('.tab-nav');
++    const tabPanels = document.querySelectorAll('.tab-panel');
++    const tabs = document.querySelectorAll('.tab');
++
++    function showTab(tabId) {
++      // Update tabs
++      tabs.forEach(tab => {
++        if (tab.dataset.tab === tabId) {
++          tab.classList.add('tab-active');
++          tab.setAttribute('aria-selected', 'true');
++        } else {
++          tab.classList.remove('tab-active');
++          tab.setAttribute('aria-selected', 'false');
++        }
++      });
++
++      // Update panels
++      tabPanels.forEach(panel => {
++        if (panel.id === tabId + '-panel' || panel.id === tabId) {
++          panel.classList.add('active');
++          panel.setAttribute('aria-hidden', 'false');
++        } else {
++          panel.classList.remove('active');
++          panel.setAttribute('aria-hidden', 'true');
++        }
++      });
++    }
++
++    // Initialize tab navigation
++    tabs.forEach(tab => {
++      tab.addEventListener('click', () => {
++        showTab(tab.dataset.tab);
++      });
++    });
++
++    // Default to home tab
++    showTab('home');
++
++    // Quick actions from home tab
++    document.getElementById('quick-new-short')?.addEventListener('click', () => {
++      showTab('create');
++      const form = document.getElementById('analyze-form');
++      if (form) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
++    });
++
++    document.getElementById('quick-upload')?.addEventListener('click', () => {
++      showTab('create');
++      const videoFile = document.getElementById('video-file');
++      if (videoFile) videoFile.click();
++    });
++
++    // Initialize Gemini settings load
++    async function loadGeminiSettings() {
++      // Stub - actual API call would happen via existing code
++      const geminiStatus = document.getElementById('gemini-status');
++      if (geminiStatus) {
++        geminiStatus.textContent = 'Clé Gemini non configurée. Ajoute ta clé dans l\'onglet Paramètres.';
++      }
++    }
++    loadGeminiSettings();
++  </script>
+ </body>
+ </html>
+EOF

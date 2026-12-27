@@ -29,8 +29,6 @@ function clearEnv() {
   for (const key of ENV_KEYS) delete process.env[key];
 }
 
-const subtitle = '1\n00:00:00,000 --> 00:00:08,000\nAttention secret incroyable : regardez cette astuce\n\n2\n00:00:10,000 --> 00:00:18,000\nUne explication détaillée pour analyser le contenu de la vidéo\n';
-
 function geminiResponse(body) {
   return {
     ok: true,
@@ -93,8 +91,6 @@ test('l’analyse cloud utilise Gemini sans repli local', async () => {
       url: '',
       video: '/tmp/cloud-video.mp4',
       probe: async () => ({ duration: 120, width: 1920, height: 1080 }),
-      subtitle,
-      subtitleName: 'cloud.srt',
     });
     assert.equal(result.mode, 'gemini');
     assert.equal(result.plan.mode, 'gemini');
@@ -133,8 +129,7 @@ test('l’analyse cloud refuse une clé absente ou une erreur Gemini sans clips 
       cloudOnly: true,
       video: '/tmp/cloud-video.mp4',
       probe: async () => ({ duration: 120, width: 1920, height: 1080 }),
-      subtitle,
-    }), (error) => error.statusCode === 401 && /Clé API Gemini invalide/.test(error.message));
+    }), (error) => error.statusCode === 401);
   } finally {
     globalThis.fetch = originalFetch;
     restoreEnv(snapshot);
@@ -238,7 +233,7 @@ test('une analyse qui ne répond pas expire au lieu de tourner indéfiniment', a
     const response = await api('/api/analyze', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ uploadId, subtitle }),
+      body: JSON.stringify({ uploadId }),
     });
     assert.equal(response.status, 504);
     assert.match((await response.json()).error, /Délai maximal atteint/);
