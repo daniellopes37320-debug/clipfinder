@@ -518,6 +518,23 @@
     const shortsGrid = document.getElementById('shorts-grid');
     const shortsEmpty = document.getElementById('shorts-empty');
     const shortsCount = document.getElementById('shorts-count');
+    const tabButtons = Array.from(document.querySelectorAll('.tab[data-tab]'));
+    const tabPanels = Array.from(document.querySelectorAll('.tab-panel[data-tab-panel]'));
+
+    function showTab(tabId) {
+      if (!tabPanels.some((panel) => panel.dataset.tabPanel === tabId)) return;
+      tabButtons.forEach((button) => {
+        const selected = button.dataset.tab === tabId;
+        button.classList.toggle('tab-active', selected);
+        button.setAttribute('aria-selected', String(selected));
+        button.tabIndex = selected ? 0 : -1;
+      });
+      tabPanels.forEach((panel) => {
+        const selected = panel.dataset.tabPanel === tabId;
+        panel.hidden = !selected;
+        panel.setAttribute('aria-hidden', String(!selected));
+      });
+    }
     const downloadShortsButton = document.getElementById('download-shorts');
     const refreshButton = document.getElementById('refresh');
     const plansGrid = document.getElementById('plans-grid');
@@ -1336,6 +1353,10 @@
       });
     });
 
+
+    document.querySelectorAll('[data-go-tab]').forEach((button) => {
+      button.addEventListener('click', () => showTab(button.dataset.goTab));
+    });
 
     showTab('create');
   </script>
