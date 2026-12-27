@@ -3,7 +3,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { analyzeVideo } from './lib/analyze.js';
 import { exportClips } from './lib/export.js';
-import { createSubtitleFiles } from './lib/subtitles.js';
 
 function option(args, name, fallback = null) {
   const index = args.indexOf(`--${name}`);
@@ -30,8 +29,7 @@ function formatTime(seconds) {
 function usage() {
   console.log(`Usage :
   node clipfinder.js analyze [--url <lien-youTube>] --video <fichier-source> [--duration 40] [--count 3] [--detect-scenes] [--out clipfinder-plan.json]
-  node clipfinder.js export --plan clipfinder-plan.json --video <fichier-source> --out ./shorts --quality 720 --format 9:16 --burn-subtitles --approve
-  node clipfinder.js subtitles --plan clipfinder-plan.json --format srt --out ./subtitles`);
+  node clipfinder.js export --plan clipfinder-plan.json --video <fichier-source> --out ./shorts --quality 720 --format 9:16 --approve`);
 }
 
 async function main() {
@@ -59,21 +57,6 @@ async function main() {
     console.log(`\nPlan écrit dans ${output}. Vérifie ou modifie les temps, puis lance :\nnode clipfinder.js export --plan ${output} --video "${path.resolve(video)}" --out ./shorts --approve`);
     return;
   }
-  if (command === 'subtitles') {
-    const planPath = option(args, 'plan');
-    if (!planPath) throw new Error('Option --plan requise.');
-    const format = option(args, 'format', 'srt');
-    const outDir = option(args, 'out', './subtitles');
-    const plan = JSON.parse(await fs.readFile(planPath, 'utf8'));
-    const files = createSubtitleFiles(plan, format);
-    await fs.mkdir(outDir, { recursive: true });
-    for (const file of files) {
-      const target = path.join(outDir, path.basename(file.name));
-      await fs.writeFile(target, file.content, { encoding: 'utf8', flag: 'wx' });
-      console.log(target);
-    }
-    return;
-  }
   if (command === 'export') {
     const planPath = option(args, 'plan');
     if (!planPath) throw new Error('Option --plan requise.');
@@ -83,11 +66,8 @@ async function main() {
     const outDir = option(args, 'out', './shorts');
     const quality = option(args, 'quality', '720');
     const format = option(args, 'format', '9:16');
-    const burnSubtitles = hasFlag(args, 'burn-subtitles');
-    const fontName = option(args, 'subtitle-font', 'Arial');
-    const fontSize = option(args, 'subtitle-size', '24');
     if (!video) throw new Error('Option --video requise.');
-    const outputs = await exportClips({ plan, video, outDir, quality, format, burnSubtitles, fontName, fontSize });
+    const outputs = await exportClips({ plan, video, outDir, quality, format });
     outputs.forEach((output) => console.log(output));
     return;
   }

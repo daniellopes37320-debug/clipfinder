@@ -53,7 +53,8 @@ test('interface simple Gemini cloud et operations asynchrones protégées', () =
   assert.match(html, /createThumbnailPicker/);
   assert.match(html, /\/api\/history/);
   assert.match(html, /id="history-library"/);
-  assert.match(html, /quality: '720', format: '9:16', burnSubtitles: false/);
+  assert.match(html, /quality: '720', format: '9:16', clipIndexes/);
+  assert.doesNotMatch(html, /burnSubtitles|subtitle-font|subtitle-size/);
   assert.match(html, /id="clips-empty-state"/);
   assert.doesNotMatch(html, /id="subtitle-file"/);
   assert.doesNotMatch(html, /id="detect-scenes"/);
@@ -66,4 +67,11 @@ test('interface simple Gemini cloud et operations asynchrones protégées', () =
   assert.doesNotMatch(html, /offline: offlineAnalysisInput\.checked/);
   assert.doesNotMatch(html, /\/api\/backup/);
   assert.doesNotMatch(html, /\/api\/cache/);
+  assert.match(html, /id="export-all"/);
+  assert.match(html, /Tout exporter en 1 clic/);
+  assert.match(html, /id="timeline"/);
+  assert.match(html, /scheduleAutoSave/);
+  assert.match(html, /saveCurrentPlan/);
+  assert.match(html, /gemini-dialog/);
+  assert.match(html, /data-step="3"/);
 });

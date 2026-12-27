@@ -43,7 +43,7 @@ test('la progression indique les clips terminés puis l’export completed', asy
     exportPromise = api('/api/export', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ planId, approve: true, format: '16:9', burnSubtitles: true, fontName: 'Arial', fontSize: 30, requestId: 'progress-test' }),
+      body: JSON.stringify({ planId, approve: true, format: '16:9', requestId: 'progress-test' }),
     });
     await progressed;
     const running = await (await api('/api/export/status?requestId=progress-test')).json();
@@ -54,8 +54,8 @@ test('la progression indique les clips terminés puis l’export completed', asy
     const response = await exportPromise;
     assert.equal(response.status, 200);
     assert.equal(receivedOptions.format, '16:9');
-    assert.equal(receivedOptions.burnSubtitles, true);
-    assert.equal(receivedOptions.fontSize, 30);
+    assert.equal(receivedOptions.burnSubtitles, undefined);
+    assert.equal(receivedOptions.fontSize, undefined);
     const completed = await (await api('/api/export/status?requestId=progress-test')).json();
     assert.equal(completed.progress.status, 'completed');
     assert.equal(completed.progress.completed, 2);

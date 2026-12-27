@@ -8,8 +8,6 @@ ClipFinder propose des moments forts pour des Shorts verticaux 9:16. Le serveur 
 - FFmpeg avec `ffmpeg` et `ffprobe` dans le PATH pour lire les vidéos, générer les miniatures et exporter
 - Une clé API Gemini depuis [Google AI Studio](https://aistudio.google.com/)
 
-Whisper n’est pas nécessaire.
-
 ## Application web locale
 
 ```bash
@@ -38,21 +36,19 @@ Le modèle est choisi automatiquement parmi les modèles Gemini Flash compatible
 
 La transcription est envoyée à Gemini pour choisir les moments forts ; la vidéo elle-même reste sur ton PC. Sans clé Gemini ou sans transcription YouTube, l’analyse refuse clairement l’opération au lieu de produire des moments estimés localement.
 
-L’analyse est limitée à **60 secondes**. En cas de dépassement, le serveur annule les appels en cours et affiche un message d’expiration. Il n’y a aucun repli Mistral, Whisper ou local dans le parcours web.
+L’analyse est limitée à **60 secondes**. En cas de dépassement, le serveur annule les appels en cours et affiche un message d’expiration. Aucune transcription locale n’est utilisée.
 
 ### 3. Vérifier et exporter
 
-Modifie les temps, réorganise ou supprime les clips, puis coche les clips à exporter. Valide ta sélection et lance l’export 9:16 en qualité rapide ou haute. Les plans sont enregistrés dans `tmp/plans` et peuvent être rouverts depuis **Mes plans de clips**.
+Les titres, descriptions et hashtags sont générés automatiquement après l’analyse. Une timeline permet de visualiser les clips. Modifie les temps, réorganise ou supprime des clips : le plan est enregistré automatiquement dans `tmp/plans`. Coche les clips à exporter ou utilise **Tout exporter en 1 clic**. Les plans peuvent être rouverts depuis **Mes plans de clips**.
 
 La bibliothèque conserve **Mes Shorts générés**, **Mes vidéos importées** et les plans. Les Shorts peuvent être téléchargés individuellement ou dans une archive ZIP. Les exports sont stockés dans `shorts/`.
 
-Les options avancées repliées permettent d’importer plusieurs vidéos séquentiellement, d’affiner les coupes avec la détection de scènes FFmpeg, de modifier les métadonnées d’un clip et d’exporter en `9:16`, `1:1` ou `16:9`. L’option **Sous-titres incrustés** utilise `libass` avec la police et la taille choisies. Le CLI accepte les options correspondantes `--detect-scenes`, `--format`, `--burn-subtitles`, `--subtitle-font` et `--subtitle-size`.
-
-Linterface reste courte : Mistral, Whisper et la sélection manuelle du modèle sont retirés de la page ; les options techniques restent repliées.
+L’interface reste courte : la création et les clips sont sur la même page, avec les étapes **Importer → Analyser → Exporter**. La clé Gemini se gère depuis la fenêtre **Réglages IA — Gemini cloud**.
 
 ## Sauvegarde, historique et cache
 
-La section **Sauvegarde locale** télécharge une archive ZIP contenant les réglages non secrets, les plans et leurs métadonnées, l’historique des exports et le cache d’analyses. Les vidéos, les clés API et les secrets sont exclus. La restauration ne modifie pas les vidéos importées et conserve les secrets déjà configurés.
+Les plans, leurs métadonnées, l’historique des exports et le cache d’analyses sont conservés localement. Les vidéos, les clés API et les secrets ne sont pas exposés par l’interface.
 
 La catégorie **Historique des exports** présente les exports terminés, annulés ou en échec, avec les clips, la durée et la taille. Les miniatures des vidéos et des Shorts peuvent être rechargées à une position précise. Le cache conserve 100 analyses Gemini pendant 7 jours maximum ; le mode hors-ligne ne réutilise que des résultats cloud déjà en cache et refuse une analyse absente au lieu d’appeler un service local.
 
@@ -82,7 +78,7 @@ npm run check
 npm test
 ```
 
-Les tests couvrent notamment la sécurité, les uploads, les exports, les plans, les sous-titres, la sélection automatique du modèle Gemini, l’absence de repli local, les erreurs de connexion et l’expiration des analyses. Le test d’intégration FFmpeg est ignoré si FFmpeg est absent. La CI exécute les contrôles sur Node 18, 20 et 22.
+Les tests couvrent notamment la sécurité, les uploads, les exports, les plans, la sélection automatique du modèle Gemini, l’absence de repli local, les erreurs de connexion et l’expiration des analyses. Le test d’intégration FFmpeg est ignoré si FFmpeg est absent. La CI exécute les contrôles sur Node 18, 20 et 22.
 
 ## Droits
 

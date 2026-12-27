@@ -1,50 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSubtitleFiles, formatSubtitles, parseSubtitle, subtitlesForClip } from '../lib/subtitles.js';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createPlan } from '../lib/plans.js';
+import { makeTestServer } from '../test-support/helpers.js';
 
-const SRT = `1\n00:00:00,000 --> 00:00:02,500\nBonjour <b>monde</b>\n\n2\n00:00:03,000 --> 00:00:05,000\nDeuxième ligne\nsur deux lignes\n`;
-const VTT = `WEBVTT\n\n00:00:01.000 --> 00:00:04.000 align:start\nPremière cue\n\n00:00:05.000 --> 00:00:07.000\nDeuxième cue\n`;
-
-test('SRT et VTT sont analysés avec leurs temps et leur texte', () => {
-  const srt = parseSubtitle(SRT);
-  assert.equal(srt.length, 2);
-  assert.equal(srt[0].text, 'Bonjour monde');
-  assert.equal(srt[1].start, 3);
-  assert.equal(srt[1].text, 'Deuxième ligne sur deux lignes');
-  const vtt = parseSubtitle(VTT);
-  assert.equal(vtt.length, 2);
-  assert.equal(vtt[0].start, 1);
-  assert.equal(vtt[1].dur, 2);
+test('l’ancienne route d’export de sous-titres est retirée', async () => {
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'clipfinder-no-subtitles-'));
+  const { api, close } = await makeTestServer({ settingsPath: path.join(tempDir, 'settings.json') });
+  try {
+    const response = await api('/api/subtitles/export', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(response.status, 404);
+  } finally {
+    await close();
+    await fs.rm(tempDir, { recursive: true, force: true });
+  }
 });
 
-test('les sous-titres sont formatés en SRT et VTT valides', () => {
-  const segments = [{ start: 0, dur: 2.5, text: 'Bonjour' }];
-  const srt = formatSubtitles(segments, 'srt');
-  assert.match(srt, /00:00:00,000 --> 00:00:02,500/);
-  assert.match(srt, /1\n/);
-  const vtt = formatSubtitles(segments, 'vtt');
-  assert.match(vtt, /^WEBVTT/);
-  assert.match(vtt, /00:00:00\.000 --> 00:00:02\.500/);
-  assert.deepEqual(parseSubtitle(vtt), [{ start: 0, dur: 2.5, text: 'Bonjour' }]);
+test('le CLI ne propose plus de commande de sous-titres', async () => {
+  const source = await fs.readFile(new URL('../clipfinder.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /command === 'subtitles'|burn-subtitles|createSubtitleFiles/);
 });
 
-test('les fichiers de sous-titres sont relatifs à chaque clip', () => {
-  const files = createSubtitleFiles({
-    id: 'a'.repeat(32),
-    clips: [{ start: 20, end: 25, text: 'Un deux trois quatre cinq six sept huit neuf dix onze douze treize' }],
-  }, 'srt');
-  assert.equal(files.length, 1);
-  assert.match(files[0].name, /clip-1\.srt$/);
-  assert.match(files[0].content, /00:00:00,000/);
-  assert.ok(files[0].content.length > 0);
-  assert.equal(subtitlesForClip({ start: 20, end: 25, text: 'Bonjour' }, 'srt')[0].start, 0);
+test('le module d’export ne génère plus de fichiers SRT', async () => {
+  const source = await fs.readFile(new URL('../lib/export.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /formatSubtitles|subtitlesForClip|resolveBurnOptions|\.srt/);
 });
 
-test('les cues d’origine sont conservés avec des temps relatifs au clip', () => {
-  const [file] = createSubtitleFiles({
-    id: 'a'.repeat(32),
-    clips: [{ start: 20, end: 25, segments: [{ start: 20, dur: 2, text: 'Cue exact' }] }],
-  }, 'srt');
-  assert.match(file.content, /00:00:00,000 --> 00:00:02,000/);
-  assert.match(file.content, /Cue exact/);
+test('les plans ne conservent plus le format de sous-titres', async () => {
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'clipfinder-plan-clean-'));
+  try {
+    const record = await createPlan(tempDir, {
+      uploadId: 'upload-test',
+      plan: { duration: 30, mode: 'local', subtitleFormat: 'srt', clips: [{ start: 0, end: 10, title: 'Clip' }] },
+    });
+    assert.equal(record.subtitleFormat, undefined);
+  } finally {
+    await fs.rm(tempDir, { recursive: true, force: true });
+  }
 });

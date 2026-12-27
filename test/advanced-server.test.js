@@ -23,6 +23,7 @@ test('l’analyse transmet les options silences et scènes au moteur', async () 
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'clipfinder-analyze-options-'));
   const uploadDir = path.join(tempDir, 'uploads');
   let received = null;
+  let metadataCalled = false;
   const { api, close } = await makeTestServer({
     uploadDir,
     plansDir: path.join(tempDir, 'plans'),
@@ -30,6 +31,10 @@ test('l’analyse transmet les options silences et scènes au moteur', async () 
     analyze: async (input) => {
       received = input;
       return analysis();
+    },
+    generateMetadataBatch: async ({ clips }) => {
+      metadataCalled = true;
+      return { results: clips.map((clip, index) => ({ title: `Titre ${index + 1}`, description: 'Description automatique', hashtags: ['#Test'] })) };
     },
   });
   try {
@@ -43,6 +48,10 @@ test('l’analyse transmet les options silences et scènes au moteur', async () 
     assert.equal(response.status, 200);
     assert.equal(received.detectSilences, true);
     assert.equal(received.detectScenes, true);
+    assert.equal(metadataCalled, true);
+    const payload = await response.json();
+    assert.equal(payload.clips[0].metadata.title, 'Titre 1');
+    assert.equal(payload.clips[1].metadata.description, 'Description automatique');
   } finally {
     await close();
     await fs.rm(tempDir, { recursive: true, force: true });

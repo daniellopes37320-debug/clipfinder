@@ -4,16 +4,15 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { analyzeVideo } from './lib/analyze.js';
-import { exportClips, resolveBurnOptions, resolveExportOptions } from './lib/export.js';
+import { exportClips, resolveExportOptions } from './lib/export.js';
 import { saveUpload, listUploads, deleteUpload, resolveUpload } from './lib/upload.js';
 import { listShorts, serveShort, deleteShort, createShortsZip, resolveShort } from './lib/shorts.js';
-import { generateVideoMetadata, generateVideoMetadataBatch } from './lib/metadata.js';
-import { loadSettings, updateMistralApiKey, updateGeminiApiKey, setAiProvider, setAiModel, getWhisperSettings, setWhisperSettings } from './lib/settings.js';
+import { createLocalMetadata, generateVideoMetadata, generateVideoMetadataBatch } from './lib/metadata.js';
+import { loadSettings, updateMistralApiKey, updateGeminiApiKey, setAiProvider, setAiModel } from './lib/settings.js';
 import { getAiProvider, getAiModel, hasAiKey, testGeminiConnection, geminiCloudError, getAutomaticGeminiModel } from './lib/ai.js';
 import { normalizePlanClips } from './lib/clips.js';
 import { createVideoThumbnail } from './lib/thumbnails.js';
 import { createPlan as createStoredPlan, getPlan as getStoredPlan, listPlans as listStoredPlans, planSummary, updatePlan as updateStoredPlan, deletePlan as deleteStoredPlan, deletePlansForUpload } from './lib/plans.js';
-import { createSubtitleFiles } from './lib/subtitles.js';
 import { createBackup, restoreBackup } from './lib/backup.js';
 import { appendHistory, listHistory } from './lib/history.js';
 import { cacheAnalysis, clearAnalysisCache, createAnalysisKey, getCachedAnalysis } from './lib/analysis-cache.js';
@@ -132,13 +131,13 @@ export function createServer({
   exportVideo = exportClips,
   generateMetadata = generateVideoMetadata,
   generateMetadataBatch = generateVideoMetadataBatch,
+  autoMetadata = true,
   testConnection = testGeminiConnection,
   createThumbnail = createVideoThumbnail,
   updateSettings = updateMistralApiKey,
   updateGeminiSettings = updateGeminiApiKey,
   setProvider = setAiProvider,
   setModel = setAiModel,
-  setWhisper = setWhisperSettings,
   uploadDir = path.join(root, 'tmp', 'uploads'),
   plansDir = path.join(path.dirname(uploadDir), 'plans'),
   shortsDir = path.join(root, 'shorts'),
@@ -204,6 +203,43 @@ export function createServer({
         outputs: outputNames,
       });
     } catch {}
+  }
+
+  async function ensureAutomaticMetadata(result) {
+    if (!autoMetadata || !result || !Array.isArray(result.clips) || !result.clips.length) return result;
+    if (result.clips.every((clip) => clip && clip.metadata)) return result;
+    const input = result.clips.map((clip, index) => ({
+      excerpt: String(clip?.text || clip?.title || `Clip ${index + 1}`).slice(0, 20000),
+      title: typeof clip?.title === 'string' ? clip.title : `Clip ${index + 1}`,
+    }));
+    let generated;
+    try {
+      generated = await generateMetadataBatch({ clips: input, cloudOnly: hasAiKey('gemini') });
+    } catch {
+      generated = null;
+    }
+    const clips = result.clips.map((clip, index) => {
+      if (clip?.metadata) return clip;
+      const item = generated?.results?.[index];
+      let metadata = item ? {
+        title: item.title,
+        description: item.description,
+        hashtags: item.hashtags,
+      } : null;
+      if (!metadata) {
+        try {
+          metadata = createLocalMetadata(input[index].excerpt, input[index].title);
+        } catch {
+          metadata = null;
+        }
+      }
+      return metadata ? { ...clip, metadata } : clip;
+    });
+    return {
+      ...result,
+      clips,
+      plan: result.plan ? { ...result.plan, clips } : result.plan,
+    };
   }
 
   return http.createServer(async (req, res) => {
@@ -316,27 +352,6 @@ export function createServer({
         sendJson(res, 200, { plan });
         return;
       }
-      if (req.method === 'POST' && url.pathname === '/api/subtitles/export') {
-        const body = await readJson(req);
-        const format = body.format || 'srt';
-        if (!['srt', 'vtt'].includes(format)) throw httpError(400, 'Format de sous-titres invalide. Utilise SRT ou VTT.');
-        const plan = await getStoredPlan(plansDir, body.planId);
-        if (!plan) throw httpError(404, 'Plan introuvable.');
-        let exportPlan = plan;
-        if (body.clips !== undefined) exportPlan = { ...plan, clips: normalizePlanClips(body.clips, { duration: plan.duration }) };
-        if (body.clipIndexes !== undefined) {
-          if (!Array.isArray(exportPlan.clips) || !Array.isArray(body.clipIndexes) || !body.clipIndexes.length) {
-            throw httpError(400, 'Sélectionne au moins un clip.');
-          }
-          const indexes = body.clipIndexes;
-          if (indexes.some((index) => !Number.isInteger(index) || index < 0 || index >= exportPlan.clips.length) || new Set(indexes).size !== indexes.length) {
-            throw httpError(400, 'Sélection de clips invalide.');
-          }
-          exportPlan = { ...exportPlan, clips: indexes.map((index) => exportPlan.clips[index]) };
-        }
-        sendJson(res, 200, { files: createSubtitleFiles(exportPlan, format) });
-        return;
-      }
       if (req.method === 'GET' && url.pathname === '/api/settings') {
         sendJson(res, 200, {
           mistralConfigured: Boolean(process.env.MISTRAL_API_KEY),
@@ -349,18 +364,7 @@ export function createServer({
             mistral: getAiModel('mistral'),
             gemini: getAiModel('gemini'),
           },
-          whisper: getWhisperSettings(),
         });
-        return;
-      }
-      if (req.method === 'POST' && url.pathname === '/api/settings/whisper') {
-        const body = await readJson(req);
-        const values = {};
-        for (const key of ['command', 'model', 'language', 'timeoutMs']) {
-          if (Object.hasOwn(body, key)) values[key] = body[key];
-        }
-        const result = await setWhisper(settingsPath, values);
-        sendJson(res, 200, result);
         return;
       }
       if (req.method === 'POST' && url.pathname === '/api/settings/test') {
@@ -521,7 +525,6 @@ export function createServer({
           url: body.url,
           target: body.duration,
           count: body.count,
-          localTranscription: body.localTranscription === true,
           detectSilences: body.detectSilences === true,
           detectScenes: body.detectScenes === true,
         });
@@ -537,16 +540,15 @@ export function createServer({
             uploadId: upload.id,
             target: body.duration,
             count: body.count,
-            localTranscription: body.localTranscription === true,
             detectSilences: body.detectSilences === true,
             detectScenes: body.detectScenes === true,
             cloudOnly: true,
             signal,
           }), Number.isFinite(Number(analysisTimeoutMs)) && Number(analysisTimeoutMs) > 0 ? Number(analysisTimeoutMs) : 60000, 'analyse cloud');
-          if (!result.plan || !Array.isArray(result.plan.clips)) throw httpError(502, 'Réponse d’analyse invalide.');
-          if (!result.retryable && result.mode === 'gemini') await cacheAnalysis(cachePath, cacheKey, result).catch(() => {});
         }
         if (!result.plan || !Array.isArray(result.plan.clips)) throw httpError(502, 'Réponse d’analyse invalide.');
+        result = await ensureAutomaticMetadata(result);
+        if (!cached && !result.retryable && result.mode === 'gemini') await cacheAnalysis(cachePath, cacheKey, result).catch(() => {});
         await resolveUpload(uploadDir, upload.id);
         const savedPlan = await createStoredPlan(plansDir, { plan: result.plan, uploadId: upload.id, name: upload.name });
         const planId = savedPlan.id;
@@ -618,7 +620,6 @@ export function createServer({
         if (body.approve !== true) throw httpError(400, 'Validation requise avant export.');
         if (body.plan || body.video) throw httpError(400, 'Utilise planId, sans plan ni chemin fourni par le navigateur.');
         resolveExportOptions(body.quality || '720', body.format || '9:16');
-        if (body.burnSubtitles === true) resolveBurnOptions({ fontName: body.fontName, fontSize: body.fontSize });
         const requestId = typeof body.requestId === 'string' ? body.requestId : '';
         if (!/^[\w-]{1,80}$/.test(requestId)) throw httpError(400, 'Identifiant de requête d’export invalide.');
         if (cancelledExports.has(requestId)) {
@@ -662,9 +663,6 @@ export function createServer({
             outDir: shortsDir,
             quality: body.quality || '720',
             format: body.format || '9:16',
-            burnSubtitles: body.burnSubtitles === true,
-            fontName: body.fontName,
-            fontSize: body.fontSize,
             signal: controller.signal,
             onProgress: (progress) => {
               exportProgress.set(requestId, { ...progress, requestId, status: 'running' });
