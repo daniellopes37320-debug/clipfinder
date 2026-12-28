@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createPlan } from '../lib/plans.js';
 import { makeTestServer } from '../test-support/helpers.js';
 
 test('l’ancienne route d’export de sous-titres est retirée', async () => {

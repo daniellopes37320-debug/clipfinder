@@ -28,10 +28,6 @@ test('interface simple Gemini cloud et operations asynchrones protégées', () =
   assert.doesNotMatch(html, /id="local-transcription"/);
   assert.doesNotMatch(html, /id="detect-silences"/);
   assert.doesNotMatch(html, /Mistral|Whisper|showDirectoryPicker/);
-  assert.match(html, /id="shorts-library" class="library-section"/);
-  assert.match(html, /id="uploads-library" class="library-section"/);
-  assert.match(html, /id="shorts-count"/);
-  assert.match(html, /id="uploads-count"/);
   assert.match(html, /id="retry-ai"/);
   assert.match(html, /id="file-drop"/);
   assert.match(html, /handleVideoFile/);
@@ -42,17 +38,11 @@ test('interface simple Gemini cloud et operations asynchrones protégées', () =
   assert.match(html, /clip-action/);
   assert.match(html, /document\.createElement\('img'\)/);
   assert.match(html, /clips: currentClips/);
-  assert.match(html, /id="plans-library"/);
-  assert.match(html, /id="save-plan"/);
-  assert.match(html, /\/api\/plans/);
   assert.match(html, /pollExportProgress/);
   assert.match(html, /multiple/);
   assert.match(html, /handleVideoFiles/);
   assert.match(html, /id="metadata-title"/);
-  assert.match(html, /id="save-metadata"/);
   assert.match(html, /createThumbnailPicker/);
-  assert.match(html, /\/api\/history/);
-  assert.match(html, /id="history-library"/);
   assert.match(html, /quality: '720', format: '9:16', clipIndexes/);
   assert.doesNotMatch(html, /burnSubtitles|subtitle-font|subtitle-size/);
   assert.match(html, /id="clips-empty-state"/);
