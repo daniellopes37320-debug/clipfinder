@@ -398,10 +398,16 @@
             <select id="metadata-clip" aria-label="Clip à modifier"></select>
           </label>
           <label class="field">Titre
-            <input id="metadata-title" type="text" maxlength="100">
+            <div style="display: flex; gap: 8px;">
+              <input id="metadata-title" type="text" maxlength="100">
+              <button id="copy-title" class="secondary" type="button">Copier</button>
+            </div>
           </label>
           <label class="field">Description
-            <textarea id="metadata-description" rows="3" maxlength="1000"></textarea>
+            <div style="display: grid; gap: 8px;">
+              <textarea id="metadata-description" rows="3" maxlength="1000"></textarea>
+              <button id="copy-description" class="secondary" type="button" style="justify-self: start;">Copier</button>
+            </div>
           </label>
           <label class="field">Hashtags
             <input id="metadata-hashtags" type="text" placeholder="#Shorts #Astuce">
@@ -882,6 +888,13 @@
       metadataClipSelect.value = String(index);
       metadataArea.hidden = false;
     }
+
+    $('copy-title')?.addEventListener('click', () => {
+      navigator.clipboard.writeText(metadataTitleInput.value).then(() => showStatus('Titre copié !'));
+    });
+    $('copy-description')?.addEventListener('click', () => {
+      navigator.clipboard.writeText(metadataDescriptionInput.value).then(() => showStatus('Description copiée !'));
+    });
 
     metadataClipSelect.addEventListener('change', () => openMetadataEditor(Number(metadataClipSelect.value)));
     saveMetadataButton.addEventListener('click', () => {
