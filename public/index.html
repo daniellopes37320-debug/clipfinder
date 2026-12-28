@@ -332,7 +332,7 @@
 
     <main class="content-area">
       <section class="tab-panel" id="panel-create" data-tab-panel="create" role="tabpanel" aria-labelledby="tab-create">
-        <div class="panel-heading">
+        <div class="panel-heading" hidden>
           <div>
             <p class="eyebrow">Nouvelle analyse</p>
             <h2>Crée ton Short</h2>
@@ -341,7 +341,7 @@
           <span class="step-badge" id="workflow-badge">Étape 1 · Importer</span>
         </div>
         <div class="card">
-            <div class="field field-wide">
+            <div class="field field-wide" hidden>
               <span>Vidéo source</span>
               <div id="file-drop" class="file-drop" tabindex="0" role="button" aria-label="Choisir ou déposer une vidéo">
                 <input id="video-file" type="file" accept="video/*" multiple hidden>
@@ -354,10 +354,11 @@
             <label class="field">Lien YouTube <span class="file-name">(avec sous-titres)</span>
               <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=...">
             </label>
+            <button id="continue-btn" class="primary" type="submit">Continuer</button>
           </form>
         </div>
-        <div class="subtle-card"><strong>Confidentiel par défaut.</strong><span>Ta vidéo reste sur ton PC ; seul le texte de la transcription est envoyé à Gemini.</span></div>
-        <div class="step-indicators" aria-label="Progression de la création">
+        <div class="subtle-card" hidden><strong>Confidentiel par défaut.</strong><span>Ta vidéo reste sur ton PC ; seul le texte de la transcription est envoyé à Gemini.</span></div>
+        <div class="step-indicators" aria-label="Progression de la création" hidden>
           <div class="step-indicator active" data-step="1"><span class="step-number">1</span><span class="step-label">Importer</span></div>
           <div class="step-indicator" data-step="2" style="display: none"><span class="step-number">2</span><span class="step-label">Analyser</span></div>
           <div class="step-indicator" data-step="3" style="display: none"><span class="step-number">3</span><span class="step-label">Exporter</span></div>
@@ -367,7 +368,7 @@
             .step-indicator[data-step="2"], .step-indicator[data-step="3"] { display: none; }
           </style>
         </div>
-        <div class="panel-heading">
+        <div class="panel-heading" hidden>
           <div>
             <p class="eyebrow">Vérification</p>
             <h2>Mes clips</h2>
@@ -1022,7 +1023,14 @@
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (activeOperation) return;
-      if (!selectedUploadId) { showStatus('Importe d’abord la vidéo source.', true); return; }
+      if (!urlInput.value.trim()) { showStatus('Colle d’abord le lien YouTube.', true); return; }
+      if (!selectedUploadId) {
+        document.querySelector('.panel-heading')?.removeAttribute('hidden');
+        document.querySelector('.field.field-wide')?.removeAttribute('hidden');
+        document.querySelector('.subtle-card')?.removeAttribute('hidden');
+        showStatus('Lien enregistré. Étape 2 : choisis ta vidéo source.');
+        return;
+      }
       const operation = beginOperation('analyze');
       if (!operation) return;
       retryAiButton.hidden = true;
