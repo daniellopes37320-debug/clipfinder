@@ -340,7 +340,7 @@
           </div>
           <span class="step-badge" id="workflow-badge">Étape 1 · Importer</span>
         </div>
-        <div class="card">
+        <div style="padding: 20px;">
             <div class="field field-wide" hidden>
               <span>Vidéo source</span>
               <div id="file-drop" class="file-drop" tabindex="0" role="button" aria-label="Choisir ou déposer une vidéo">
@@ -350,10 +350,8 @@
                 <span id="file-name" class="file-name">Aucun fichier sélectionné</span>
               </div>
             </div>
-          <form id="analyze-form" class="form-grid">
-            <label class="field">Lien YouTube <span class="file-name">(avec sous-titres)</span>
-              <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=...">
-            </label>
+          <form id="analyze-form" style="display: flex; gap: 10px; align-items: center;">
+              <input id="url" type="url" placeholder="Colle le lien YouTube ici..." style="flex: 1; padding: 10px;">
             <button id="continue-btn" class="primary" type="submit">Continuer</button>
           </form>
         </div>
