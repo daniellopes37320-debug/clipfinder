@@ -338,7 +338,7 @@
             <h2>Crée ton Short</h2>
             <p>Importe une vidéo, puis laisse Gemini repérer les moments forts.</p>
           </div>
-          <span class="step-badge" id="workflow-badge">Étape 1 · Importer</span>
+          <span class="step-badge" id="workflow-badge" hidden>Étape 1 · Importer</span>
         </div>
         <div style="padding: 20px;">
             <div class="field field-wide" hidden>
@@ -357,7 +357,7 @@
         </div>
         <div class="subtle-card" hidden><strong>Confidentiel par défaut.</strong><span>Ta vidéo reste sur ton PC ; seul le texte de la transcription est envoyé à Gemini.</span></div>
         <div class="step-indicators" aria-label="Progression de la création" hidden>
-          <div class="step-indicator active" data-step="1"><span class="step-number">1</span><span class="step-label">Importer</span></div>
+          <div class="step-indicator active" data-step="1" hidden><span class="step-number">1</span><span class="step-label">Importer</span></div>
           <div class="step-indicator" data-step="2" style="display: none"><span class="step-number">2</span><span class="step-label">Analyser</span></div>
           <div class="step-indicator" data-step="3" style="display: none"><span class="step-number">3</span><span class="step-label">Exporter</span></div>
           <div class="step-indicator" data-step="2" hidden><span class="step-number">2</span><span class="step-label">Analyser</span></div>
@@ -384,7 +384,7 @@
           <div id="timeline" class="timeline" aria-label="Timeline des clips"></div>
           <ol id="clips"></ol>
         </div>
-        <div class="empty-note" id="clips-empty-state"><p>Les moments détectés par Gemini apparaîtront ici.</p><button class="secondary" type="button" id="clips-empty-create">Importer une vidéo</button></div>
+        <div class="empty-note" id="clips-empty-state" hidden><p>Les moments détectés par Gemini apparaîtront ici.</p><button class="secondary" type="button" id="clips-empty-create">Importer une vidéo</button></div>
         <section id="clip-preview-area" hidden>
           <h2>Aperçu du segment</h2>
           <video id="clip-preview" controls playsinline></video>
