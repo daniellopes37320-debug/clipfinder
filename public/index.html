@@ -310,7 +310,7 @@
   <div class="app-shell">
     <header class="app-header">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">CF</div>
+        
         <div>
           <h1>ClipFinder</h1>
           <p>Transforme tes vidéos en Shorts.</p>
@@ -318,8 +318,8 @@
       </div>
       <span class="local-badge">Local · Gemini cloud</span>
       <div class="gemini-status-indicator" id="gemini-header-indicator">
-        <span class="gemini-status-text" id="gemini-header-text">Aucune clé Gemini.</span>
-        <button class="secondary small-button" id="manage-gemini-key">Clé Gemini</button>
+        <span class="gemini-status-text" id="gemini-header-text">Clé API non configurée</span>
+        <button class="secondary small-button" id="manage-gemini-key">Configurer la clé API</button>
       </div>
     </header>
 
@@ -350,7 +350,7 @@
                 <span id="file-name" class="file-name">Aucun fichier sélectionné</span>
               </div>
             </div>
-          <form id="analyze-form" style="display: flex; flex-direction: row; align-items: center; gap: 10px; max-width: 400px; margin: 0 auto;">
+          <form id="analyze-form" style="display: flex; flex-direction: row; align-items: center; gap: 15px; max-width: 600px; margin: 40px auto;">
               <input id="url" type="url" placeholder="Colle le lien YouTube ici..." style="flex: 1; padding: 10px;">
             <button id="continue-btn" class="primary" type="submit" style="transition: all 0.3s;">Continuer</button>
           </form>
@@ -565,7 +565,8 @@
     function setGeminiStatus(message, isError = false, success = false) {
       geminiStatus.textContent = message;
       geminiStatus.className = isError ? 'error' : success ? 'success' : 'file-name';
-      geminiHeaderText.textContent = geminiConfigured ? 'Gemini configuré' : 'Clé Gemini à configurer';
+      geminiHeaderText.textContent = geminiConfigured ? 'Clé API configurée ✓' : 'Clé API non configurée';
+      document.getElementById('manage-gemini-key').textContent = geminiConfigured ? 'Modifier la clé' : 'Configurer la clé API';
     }
 
     async function getCsrfToken() {
