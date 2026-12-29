@@ -316,36 +316,36 @@
           <p>Transforme tes vidéos en Shorts.</p>
         </div>
       </div>
-      <span class="local-badge">Local · Gemini cloud</span>
-      <div class="gemini-status-indicator" id="gemini-header-indicator">
+      <span class="local-badge" hidden>Local · Gemini cloud</span>
+      <div class="gemini-status-indicator" id="gemini-header-indicator" hidden>
         <span class="gemini-status-text" id="gemini-header-text">Aucune clé Gemini.</span>
-        <button class="secondary small-button" id="manage-gemini-key">Clé Gemini</button>
+        <button class="secondary small-button" id="manage-gemini-key" hidden>Clé Gemini</button>
       </div>
     </header>
 
     <nav class="tab-nav" role="tablist" aria-label="Navigation principale">
-      <button class="tab tab-active" id="tab-create" type="button" role="tab" data-tab="create" aria-selected="true" aria-controls="panel-create">Créer</button>
+      <button class="tab tab-active" id="tab-create" type="button" role="tab" data-tab="create" aria-selected="true" aria-controls="panel-create" hidden>Créer</button>
     </nav>
 
-    <div id="status" class="status-row" role="status" aria-live="polite">Importe une vidéo et configure ta clé Gemini pour commencer.</div>
+    <div id="status" class="status-row" role="status" aria-live="polite" hidden>Importe une vidéo et configure ta clé Gemini pour commencer.</div>
     <button id="retry-ai" class="secondary" type="button" hidden>Réessayer</button>
 
     <main class="content-area">
       <section class="tab-panel" id="panel-create" data-tab-panel="create" role="tabpanel" aria-labelledby="tab-create">
         <div class="panel-heading" hidden>
           <div>
-            <p class="eyebrow">Nouvelle analyse</p>
-            <h2>Crée ton Short</h2>
-            <p>Importe une vidéo, puis laisse Gemini repérer les moments forts.</p>
+            <p class="eyebrow" hidden>Nouvelle analyse</p>
+            <h2 hidden>Crée ton Short</h2>
+            <p hidden>Importe une vidéo, puis laisse Gemini repérer les moments forts.</p>
           </div>
           <span class="step-badge" id="workflow-badge" hidden>Étape 1 · Importer</span>
         </div>
         <div style="padding: 20px;">
             <div class="field field-wide" hidden>
-              <span>Vidéo source</span>
-              <div id="file-drop" class="file-drop" tabindex="0" role="button" aria-label="Choisir ou déposer une vidéo">
+              <span hidden>Vidéo source</span>
+              <div hidden id="file-drop" class="file-drop" tabindex="0" role="button" aria-label="Choisir ou déposer une vidéo">
                 <input id="video-file" type="file" accept="video/*" multiple hidden>
-                <button id="choose-video" class="file-button" type="button">Choisir une vidéo</button>
+                <button hidden id="choose-video" class="file-button" type="button">Choisir une vidéo</button>
                 <span class="file-name">ou glisse-dépose ta vidéo ici</span>
                 <span id="file-name" class="file-name">Aucun fichier sélectionné</span>
               </div>
@@ -358,8 +358,8 @@
         <div class="subtle-card" hidden><strong>Confidentiel par défaut.</strong><span>Ta vidéo reste sur ton PC ; seul le texte de la transcription est envoyé à Gemini.</span></div>
         <div class="step-indicators" aria-label="Progression de la création" hidden>
           <div class="step-indicator active" data-step="1" hidden><span class="step-number">1</span><span class="step-label">Importer</span></div>
-          <div class="step-indicator" data-step="2" style="display: none"><span class="step-number">2</span><span class="step-label">Analyser</span></div>
-          <div class="step-indicator" data-step="3" style="display: none"><span class="step-number">3</span><span class="step-label">Exporter</span></div>
+          <div class="step-indicator" data-step="2" hidden style="display: none"><span class="step-number">2</span><span class="step-label">Analyser</span></div>
+          <div class="step-indicator" data-step="3" hidden style="display: none"><span class="step-number">3</span><span class="step-label">Exporter</span></div>
           <div class="step-indicator" data-step="2" hidden><span class="step-number">2</span><span class="step-label">Analyser</span></div>
           <div class="step-indicator" data-step="3" hidden><span class="step-number">3</span><span class="step-label">Exporter</span></div>
           <style>
@@ -368,8 +368,8 @@
         </div>
         <div class="panel-heading" hidden>
           <div>
-            <p class="eyebrow">Vérification</p>
-            <h2>Mes clips</h2>
+            <p class="eyebrow" hidden>Vérification</p>
+            <h2 hidden>Mes clips</h2>
             <p>Ajuste les moments, choisis les clips à exporter et valide ta sélection.</p>
           </div>
           <span class="step-badge">Étape 2 · Exporter</span>
