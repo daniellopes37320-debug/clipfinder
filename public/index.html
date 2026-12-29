@@ -1053,7 +1053,9 @@
     });
 
     retryAiButton.addEventListener('click', () => { if (typeof form.requestSubmit === 'function') form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true })); });
-    $('clips-empty-create').addEventListener('click', () => { showTab('create'); fileInput.click(); });
+    $('clips-empty-create').addEventListener('click', () => { showTab('''create''');
+document.getElementById('''shorts-empty''').hidden = true;
+document.getElementById('''shorts-grid''').hidden = true; fileInput.click(); });
     savePlanButton.addEventListener('click', async () => { try { await saveCurrentPlan(); } catch (error) { showStatus(error.message, true); } });
 
     async function loadPlans() {
