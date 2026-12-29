@@ -308,7 +308,7 @@
 </head>
 <body>
   <div class="app-shell">
-    <header class="app-header" hidden>
+    <header class="app-header">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">CF</div>
         <div>
@@ -316,10 +316,10 @@
           <p>Transforme tes vidéos en Shorts.</p>
         </div>
       </div>
-      <span class="local-badge" hidden>Local · Gemini cloud</span>
-      <div class="gemini-status-indicator" id="gemini-header-indicator" hidden>
+      <span class="local-badge">Local · Gemini cloud</span>
+      <div class="gemini-status-indicator" id="gemini-header-indicator">
         <span class="gemini-status-text" id="gemini-header-text">Aucune clé Gemini.</span>
-        <button class="secondary small-button" id="manage-gemini-key" hidden>Clé Gemini</button>
+        <button class="secondary small-button" id="manage-gemini-key">Clé Gemini</button>
       </div>
     </header>
 
@@ -350,9 +350,9 @@
                 <span id="file-name" class="file-name">Aucun fichier sélectionné</span>
               </div>
             </div>
-          <form id="analyze-form" style="display: flex; gap: 10px; align-items: center;">
+          <form id="analyze-form" style="display: flex; flex-direction: column; align-items: center; gap: 15px; max-width: 300px;">
               <input id="url" type="url" placeholder="Colle le lien YouTube ici..." style="flex: 1; padding: 10px;">
-            <button id="continue-btn" class="primary" type="submit">Continuer</button>
+            <button id="continue-btn" class="primary" type="submit" style="transition: transform 0.2s;">Continuer</button>
           </form>
         </div>
         <div class="subtle-card" hidden><strong>Confidentiel par défaut.</strong><span>Ta vidéo reste sur ton PC ; seul le texte de la transcription est envoyé à Gemini.</span></div>
@@ -1349,5 +1349,12 @@ document.getElementById('''shorts-grid''').hidden = true; fileInput.click(); });
     loadGeminiSettings().catch((error) => setGeminiStatus(error.message, true));
     Promise.allSettled([loadPlans(), loadShorts(), loadUploads(), loadHistory()]);
   </script>
+
+<div style="position: fixed; bottom: 20px; right: 20px; z-index: 100; display: flex; gap: 12px; flex-direction: column;">
+  <button id="continue-btn" class="primary" style="width: 140px;">Continuer</button>
+  <div style="width: 140px;">
+    <button class="secondary small-button" id="manage-gemini-key">Clé Gemini</button>
+  </div>
+</div>
 </body>
 </html>
