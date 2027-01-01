@@ -13,6 +13,7 @@ Lis ce fichier en premier. Ne modifie et ne refais JAMAIS un élément listé da
 - ✅ Interface utilisateur simplifiée : flux à 3 étapes (lien → vidéo → analyse/export)
 - ✅ Interface moderne : première page lien YouTube, seconde page upload vidéo, troisième page analyse avec Gemini en haut
 - ✅ Tous les tests passent sur le flux simplifié (80 réussites, 1 test FFmpeg ignoré)
+- ✅ Restauration de l’interface validée après des modifications IA indesirables
 - ✅ API clés Gemini fonctionnelle en header
 
 ## EN COURS (Seule tâche autorisée)
