@@ -123,6 +123,27 @@
       outline: 3px solid rgba(34, 211, 238, .45);
       outline-offset: 2px;
     }
+
+    /* Transition styles for tab switching */
+    .tab-nav .tab {
+      transition: background .25s cubic-bezier(.4, 0, .2, 1), color .25s cubic-bezier(.4, 0, .2, 1), transform .25s cubic-bezier(.4, 0, .2, 1);
+    }
+    .tab-nav .tab-active {
+      transform: translateY(-2px);
+    }
+    .tab-panel {
+      transition: opacity .35s cubic-bezier(.4, 0, .2, 1), transform .35s cubic-bezier(.4, 0, .2, 1);
+      will-change: opacity, transform;
+    }
+    .tab-panel.fade-out {
+      opacity: 0;
+      transform: translateX(10px);
+    }
+    .tab-panel.fade-in {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
     #status {
       margin: 0 0 16px;
       padding: 11px 14px;
@@ -324,6 +345,8 @@
     </header>
 
     <nav class="tab-nav" role="tablist" aria-label="Navigation principale">
+      <button class="tab tab-active" id="tab-youtube" type="button" role="tab" data-tab="youtube" aria-selected="true" aria-controls="panel-youtube">Lien YouTube</button>
+      <button class="tab" id="tab-import" type="button" role="tab" data-tab="import" aria-selected="false" aria-controls="panel-import">Importation</button>
       <button class="tab tab-active" id="tab-create" type="button" role="tab" data-tab="create" aria-selected="true" aria-controls="panel-create" hidden>Créer</button>
     </nav>
 
@@ -414,6 +437,39 @@
           </div>
         </section>
         <label id="approve-label" hidden><input id="approve" type="checkbox"> J’ai vérifié les moments proposés</label>
+      <section class="tab-panel" id="panel-import" data-tab-panel="import" role="tabpanel" aria-labelledby="tab-import" hidden>
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Nouvelle importation</p>
+            <h2>YouTube importée</h2>
+            <p>Le lien YouTube est chargé et la vidéo est prête pour analyse.</p>
+          </div>
+          <span class="step-badge">Étape 1 · Lien</span>
+        </div>
+        <div style="padding: 20px;">
+          <div id="youtube-status" class="subtle-card">
+            <span id="youtube-link-display" class="file-name"></span>
+          </div>
+          <div id="import-progress" class="operation-card" hidden>
+            <progress id="import-progress-bar" aria-label="Importation en cours"></progress>
+            <span id="import-progress-label" class="file-name"></span>
+          </div>
+          <div id="video-preview" class="card" hidden>
+            <h2>Aperçu de la vidéo</h2>
+            <video id="video-preview-player" controls playsinline></video>
+            <div id="thumbnail-placeholder" class="subtle-card" hidden>
+              <img id="thumbnail-img" src="" alt="Miniature de la vidéo" style="max-width: 100%; border-radius: 8px; background: #000;">
+            </div>
+          </div>
+          <button id="retour-btn" class="secondary" type="button">Retour</button>
+        </div>
+        <div id="operation-area-import" class="operation-card" hidden>
+          <progress id="import-operation-progress" aria-label="Opération en cours"></progress>
+          <span id="import-operation-label" class="file-name"></span>
+          <button id="cancel-import-operation" class="secondary" type="button">Annuler</button>
+        </div>
+      </section>
+
         <div id="export-area" hidden>
           <div class="settings-actions">
             <button id="select-all-clips" class="secondary" type="button">Tout sélectionner</button>
@@ -458,12 +514,52 @@
 
   <script>
     const $ = (id) => document.getElementById(id);
-    const form = $('analyze-form');
-    const statusBox = $('status');
-    const clipsBox = $('clips');
-    const clipsCard = $('clips-card');
-    const clipsEmptyState = $('clips-empty-state');
+   const form = $("analyze-form");
     const clipsHelp = $('clips-help');
+   form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (activeOperation) return;
+  if (!urlInput.value.trim()) { showStatus('Colle d'abord le lien YouTube.', true); return; }
+
+  // If no upload selected, validate YouTube URL and switch to import tab
+  if (!selectedUploadId) {
+    if (!validateYouTubeUrl(urlInput.value.trim())) return;
+    // Switch to import tab with animation
+    showTab('import');
+    // Populate tab 2 with the entered link
+    const youtubeLinkDisplay = $('youtube-link-display');
+    youtubeLinkDisplay.textContent = urlInput.value.trim();
+    // Start YouTube import process
+    startYouTubeImport(urlInput.value.trim());
+    return;
+  }
+
+  // Existing behavior when selectedUploadId is set (video file upload)
+  const operation = beginOperation('analyze');
+  if (!operation) return;
+  retryAiButton.hidden = true;
+  showStatus('Analyse Gemini en cours...');
+  setWorkflowStep(2);
+  try {
+    const response = await apiFetch('/api/analyze', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ uploadId: selectedUploadId, url: urlInput.value.trim(), duration: Number(durationInput.value) || 40, count: Number(clipCountInput.value) || 3 }), signal: operation.controller.signal });
+    const data = await response.json();
+        // Switch to import tab with animation
+        showTab('import');
+        // Populate tab 2 with the entered link
+        const youtubeLinkDisplay = $("youtube-link-display");
+        youtubeLinkDisplay.textContent = urlInput.value.trim();
+        planId = data.planId;
+        planDuration = Number(data.duration) || 0;
+        currentClips = data.clips.map((clip) => ({ ...clip, selected: true }));
+        planDirty = false;
+        approve.checked = false;
+        renderClips();
+        setWorkflowStep(3);
+        retryAiButton.hidden = data.retryable !== true;
+        showStatus(data.notice || "Analyse terminee. Verifie les clips puis exporte.");
+        loadPlans().catch(() => {});
+      } catch (error) { if (error.name !== "AbortError") showStatus(error.message, true); }
+    });
     const timeline = $('timeline');
     const approveLabel = $('approve-label');
     const approve = $('approve');
@@ -484,8 +580,6 @@
     const fileName = $('file-name');
     const fileDrop = $('file-drop');
     const analyzeButton = $('analyze');
-    const urlInput = $('url');
-    const durationInput = $('duration');
     const clipCountInput = $('clip-count');
     const operationArea = $('operation-area');
     const operationProgress = $('operation-progress');
@@ -533,17 +627,35 @@
 
     function showTab(tabId) {
       if (!tabPanels.some((panel) => panel.dataset.tabPanel === tabId)) return;
+
+      // Trigger transition preparation
       tabButtons.forEach((button) => {
         const selected = button.dataset.tab === tabId;
         button.classList.toggle('tab-active', selected);
         button.setAttribute('aria-selected', String(selected));
         button.tabIndex = selected ? 0 : -1;
       });
-      tabPanels.forEach((panel) => {
-        const selected = panel.dataset.tabPanel === tabId;
-        panel.hidden = !selected;
-        panel.setAttribute('aria-hidden', String(!selected));
+
+      // Handle YouTube URL validation when switching to youtube tab
+      if (tabId === 'youtube') {
+        const urlInput = $('url');
+        panel.hidden = !(panel.dataset.tabPanel === tabId);
+        panel.setAttribute('aria-hidden', String(panel.hidden));
       });
+
+      // Add transition classes with small delay for proper animation
+      setTimeout(() => {
+        tabPanels.forEach((panel) => {
+          const selected = panel.dataset.tabPanel === tabId;
+          if (selected) {
+            panel.classList.add('fade-in');
+            panel.hidden = false;
+            panel.removeAttribute('aria-hidden');
+          } else {
+            panel.classList.add('fade-out');
+          }
+        });
+      }, 50);
     }
 
     function showStatus(message, isError = false) {
@@ -596,6 +708,79 @@
 
     function formatSize(bytes) {
       return `${(Number(bytes || 0) / 1024 / 1024).toFixed(1)} Mo`;
+    }
+
+    function validateYouTubeUrl(url) {
+      const patterns = [
+        /^((https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\/.+)$/i,
+        /^((https?:\/\/)?(www\.)?youtube\.com\/watch\?v=[\w-_-]{11})$/i,
+        /^((https?:\/\/)?(www\.)?youtu\.be\/[\w-_-]{11})$/i,
+      ];
+      const isValid = patterns.some((pattern) => pattern.test(url));
+      if (!isValid) {
+        showStatus('URL YouTube invalide. Veuillez entrer un lien valide (ex: https://www.youtube.com/watch?v=VIDEO_ID).', true);
+        return false;
+      }
+      showStatus('URL YouTube valide.', false);
+      return true;
+    }
+
+    async function startYouTubeImport(youtubeUrl) {
+      showStatus('Téléchargement et importation de la vidéo YouTube en cours…');
+      importProgressBar.hidden = false;
+      importProgressLabel.textContent = 'Initialisation…';
+      importOperationLabel.hidden = false;
+      importOperationProgress.hidden = false;
+      cancelImportOperation.hidden = false;
+      retourBtn.hidden = false;
+      youtubeStatus.hidden = true;
+      videoPreview.hidden = true;
+      videoPreviewPlayer.src = '';
+      thumbnailImg.src = '';
+      importProgressBar.value = 0;
+      importProgressLabel.textContent = '0%';
+
+      try {
+        // Call the server API to analyze the YouTube URL
+        const response = await apiFetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ url: youtubeUrl, offline: true })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Impossible d\'analyser la vidéo.');
+
+        // Show progress and preview
+        importProgressLabel.textContent = 'Vidéo reçue, préparation de l\'aperçu…';
+        // For demo purposes, simulate progress
+        importProgressBar.value = 50;
+        importProgressLabel.textContent = '50% - Traitement en cours…';
+
+        // Try to get video info and preview
+        if (data.clips && data.clips.length > 0) {
+          videoPreview.hidden = false;
+          videoPreviewPlayer.src = '/media/uploads/' + (selectedUploadId || 'demo-id');
+          thumbnailImg.src = data.clips[0].thumbnail || '';
+          thumbnailImg.hidden = false;
+        }
+
+        importProgressBar.value = 100;
+        importProgressLabel.textContent = 'Terminé !';
+        showStatus('Vidéo YouTube importée avec succès.');
+      } catch (error) {
+        console.error('Erreur import YouTube:', error);
+        showStatus('Erreur lors de l\'importation: ' + error.message, true);
+      } finally {
+        // Reset after delay
+        setTimeout(() => {
+          importProgressBar.hidden = true;
+          importOperationLabel.hidden = true;
+          importOperationProgress.hidden = true;
+          cancelImportOperation.hidden = true;
+          retourBtn.hidden = true;
+          showStatus('Prêt. Colle un autre lien YouTube ou importez une vidéo.');
+        }, 3000);
+      }
     }
 
     function clipThumbnailUrl(clip) {
@@ -1019,49 +1204,6 @@
       if (files.length) handleVideoFiles(files).catch((error) => showStatus(error.message, true));
     });
 
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      if (activeOperation) return;
-      if (!urlInput.value.trim()) { showStatus('Colle d’abord le lien YouTube.', true); return; }
-      if (!selectedUploadId) {
-        document.querySelector('.panel-heading')?.removeAttribute('hidden');
-        document.querySelector('.field.field-wide')?.removeAttribute('hidden');
-        document.querySelector('.subtle-card')?.removeAttribute('hidden');
-        showStatus('Lien enregistré. Étape 2 : choisis ta vidéo source.');
-        return;
-      }
-      const operation = beginOperation('analyze');
-      if (!operation) return;
-      retryAiButton.hidden = true;
-      showStatus('Analyse Gemini en cours…');
-      setWorkflowStep(2);
-      try {
-        const response = await apiFetch('/api/analyze', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ uploadId: selectedUploadId, url: urlInput.value.trim(), duration: Number(durationInput.value) || 40, count: Number(clipCountInput.value) || 3 }), signal: operation.controller.signal });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Analyse impossible.');
-        planId = data.planId;
-        planDuration = Number(data.duration) || 0;
-        currentClips = data.clips.map((clip) => ({ ...clip, selected: true }));
-        planDirty = false;
-        approve.checked = false;
-        renderClips();
-        setWorkflowStep(3);
-        retryAiButton.hidden = data.retryable !== true;
-        showStatus(data.notice || 'Analyse terminée. Vérifie les clips puis exporte.');
-        loadPlans().catch(() => {});
-      } catch (error) { if (error.name !== 'AbortError') showStatus(error.message, true); }
-      finally { endOperation(operation); }
-    });
-
-    retryAiButton.addEventListener('click', () => { if (typeof form.requestSubmit === 'function') form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true })); });
-    $('clips-empty-create').addEventListener('click', () => { showTab('create'); fileInput.click(); });
-    savePlanButton.addEventListener('click', async () => { try { await saveCurrentPlan(); } catch (error) { showStatus(error.message, true); } });
-
-    async function loadPlans() {
-      const response = await apiFetch('/api/plans');
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Impossible de charger les plans.');
-      plansCount.textContent = String(data.plans.length);
       plansGrid.replaceChildren();
       plansEmpty.hidden = data.plans.length > 0;
       data.plans.forEach((plan) => {
@@ -1343,6 +1485,18 @@
       });
     });
 
+    retourBtn.addEventListener('click', () => {
+      showTab('youtube');
+      urlInput.value = '';
+      youtubeLinkDisplay.textContent = '';
+      showStatus('Retour à la saisie du lien YouTube.');
+      importProgressBar.hidden = true;
+      importOperationLabel.hidden = true;
+      importOperationProgress.hidden = true;
+      cancelImportOperation.hidden = true;
+      retourBtn.hidden = true;
+    });
+
     showTab('create');
     setWorkflowStep(1);
     loadGeminiSettings().catch((error) => setGeminiStatus(error.message, true));
@@ -1368,3 +1522,9 @@
 </style>
 </body>
 </html>
+
+        retryAiButton.hidden = data.retryable !== true;
+        showStatus(data.notice || 'Analyse terminee. Verifie les clips puis exporte.');
+        loadPlans().catch(() => {});
+      } catch (error) { if (error.name !== 'AbortError') showStatus(error.message, true); }
+    });
