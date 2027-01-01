@@ -11,12 +11,12 @@ Lis ce fichier en premier. Ne modifie et ne refais JAMAIS un élément listé da
 - ✅ Mise à jour test/ui.test.js pour interface simplifiée
 - ✅ Serveur serveur.js avec stockage plans/history en mémoire (plus de dépendances fichiers disque)
 - ✅ Interface utilisateur simplifiée : flux à 3 étapes (lien → vidéo → analyse/export)
+- ✅ Interface moderne : première page lien YouTube, seconde page upload vidéo, troisième page analyse avec Gemini en haut
 - ✅ API clés Gemini fonctionnelle en header
 
 ## EN COURS (Seule tâche autorisée)
 - [ ] Corriger les références restantes dans server.js aux API plans/history (supprimer routes non utilisées ou garder en mémoire seulement)
 - [ ] Vérifier que tous les 33 tests passent sur le flux simplifié
-- [ ] Interface moderne : première page lien YouTube, seconde page upload vidéo, troisième page analyse avec Gemini en haut
 
 ## NEXT (À faire uniquement après validation)
 - [ ] Améliorations design système : accessibilité, états vides, responsive, palette cohérente

@@ -281,6 +281,12 @@
     .step-indicator.done { color: var(--text); border-color: var(--success); background: rgba(52, 211, 153, .12); }
     .step-number { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: .7rem; }
     .workflow-clips { display: grid; gap: 18px; }
+    .workflow-page { display: grid; gap: 18px; animation: workflow-in .22s ease-out; }
+    .form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+    @keyframes workflow-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
     .timeline { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: #0b1425; }
     .timeline-track { position: relative; height: 42px; overflow: hidden; border-radius: 9px; background: #162239; }
     .timeline-clip { position: absolute; top: 5px; bottom: 5px; min-width: 18px; padding: 0 5px; overflow: hidden; border: 1px solid rgba(34, 211, 238, .5); border-radius: 6px; color: white; background: linear-gradient(135deg, var(--accent), var(--accent-dark)); font-size: .68rem; white-space: nowrap; }
@@ -310,7 +316,6 @@
   <div class="app-shell">
     <header class="app-header">
       <div class="brand">
-        
         <div>
           <h1>ClipFinder</h1>
           <p>Transforme tes vidéos en Shorts.</p>
@@ -319,122 +324,191 @@
       <span class="local-badge">Local · Gemini cloud</span>
       <div class="gemini-status-indicator" id="gemini-header-indicator">
         <span class="gemini-status-text" id="gemini-header-text">Clé API non configurée</span>
-        <button class="secondary small-button" id="manage-gemini-key">Configurer la clé API</button>
+        <button class="secondary small-button" id="manage-gemini-key" type="button">Configurer la clé API</button>
       </div>
     </header>
 
-    <nav class="tab-nav" role="tablist" aria-label="Navigation principale">
-      <button class="tab tab-active" id="tab-create" type="button" role="tab" data-tab="create" aria-selected="true" aria-controls="panel-create" hidden>Créer</button>
+    <nav class="tab-nav" role="tablist" aria-label="Navigation principale" hidden>
+      <button class="tab tab-active" id="tab-create" type="button" role="tab" data-tab="create" aria-selected="true" aria-controls="panel-create">Créer</button>
     </nav>
 
-    <div id="status" class="status-row" role="status" aria-live="polite" hidden>Importe une vidéo et configure ta clé Gemini pour commencer.</div>
+    <div id="status" class="status-row" role="status" aria-live="polite">Colle le lien YouTube pour commencer.</div>
     <button id="retry-ai" class="secondary" type="button" hidden>Réessayer</button>
 
     <main class="content-area">
       <section class="tab-panel" id="panel-create" data-tab-panel="create" role="tabpanel" aria-labelledby="tab-create">
-        <div class="panel-heading" hidden>
-          <div>
-            <p class="eyebrow" hidden>Nouvelle analyse</p>
-            <h2 hidden>Crée ton Short</h2>
-            <p hidden>Importe une vidéo, puis laisse Gemini repérer les moments forts.</p>
-          </div>
-          <span class="step-badge" id="workflow-badge" hidden>Étape 1 · Importer</span>
-        </div>
-        <div style="padding: 20px;">
-            <div class="field field-wide" hidden>
-              <span hidden>Vidéo source</span>
-              <div hidden id="file-drop" class="file-drop" tabindex="0" role="button" aria-label="Choisir ou déposer une vidéo">
-                <input id="video-file" type="file" accept="video/*" multiple hidden>
-                <button hidden id="choose-video" class="file-button" type="button">Choisir une vidéo</button>
-                <span class="file-name">ou glisse-dépose ta vidéo ici</span>
-                <span id="file-name" class="file-name">Aucun fichier sélectionné</span>
-              </div>
-            </div>
-          <form id="analyze-form" style="display: flex; flex-direction: row; align-items: center; gap: 15px; max-width: 600px; margin: 40px auto;">
-              <input id="url" type="url" placeholder="Colle le lien YouTube ici..." style="flex: 1; padding: 10px;">
-            <button id="continue-btn" class="primary" type="submit" style="transition: all 0.3s;">Continuer</button>
-          </form>
-        </div>
-        <div class="subtle-card" hidden><strong>Confidentiel par défaut.</strong><span>Ta vidéo reste sur ton PC ; seul le texte de la transcription est envoyé à Gemini.</span></div>
-        <div class="step-indicators" aria-label="Progression de la création" hidden>
-          <div class="step-indicator active" data-step="1" hidden><span class="step-number">1</span><span class="step-label">Importer</span></div>
-          <div class="step-indicator" data-step="2" hidden style="display: none"><span class="step-number">2</span><span class="step-label">Analyser</span></div>
-          <div class="step-indicator" data-step="3" hidden style="display: none"><span class="step-number">3</span><span class="step-label">Exporter</span></div>
-          <div class="step-indicator" data-step="2" hidden><span class="step-number">2</span><span class="step-label">Analyser</span></div>
-          <div class="step-indicator" data-step="3" hidden><span class="step-number">3</span><span class="step-label">Exporter</span></div>
-          <style>
-            .step-indicator[data-step="2"], .step-indicator[data-step="3"] { display: none; }
-          </style>
-        </div>
-        <div class="panel-heading" hidden>
-          <div>
-            <p class="eyebrow" hidden>Vérification</p>
-            <h2 hidden>Mes clips</h2>
-            <p>Ajuste les moments, choisis les clips à exporter et valide ta sélection.</p>
-          </div>
-          <span class="step-badge">Étape 2 · Exporter</span>
+        <div class="step-indicators" aria-label="Progression de la création">
+          <div class="step-indicator active" data-step="1"><span class="step-number">1</span><span class="step-label">Lien</span></div>
+          <div class="step-indicator" data-step="2"><span class="step-number">2</span><span class="step-label">Vidéo</span></div>
+          <div class="step-indicator" data-step="3"><span class="step-number">3</span><span class="step-label">Analyse</span></div>
         </div>
         <div id="operation-area" class="operation-card" hidden>
           <progress id="operation-progress" aria-label="Opération en cours"></progress>
           <span id="operation-label" class="file-name"></span>
           <button id="cancel-operation" class="secondary" type="button">Annuler</button>
         </div>
-        <div class="card" id="clips-card" hidden>
-          <p id="clips-help" class="file-name" hidden>Modifie les temps ou réorganise les clips avant l’export.</p>
-          <div id="timeline" class="timeline" aria-label="Timeline des clips"></div>
-          <ol id="clips"></ol>
-        </div>
-        <div class="empty-note" id="clips-empty-state" hidden><p>Les moments détectés par Gemini apparaîtront ici.</p><button class="secondary" type="button" id="clips-empty-create">Importer une vidéo</button></div>
-        <section id="clip-preview-area" hidden>
-          <h2>Aperçu du segment</h2>
-          <video id="clip-preview" controls playsinline></video>
+
+        <section class="workflow-page" id="workflow-link" data-workflow-page="1" aria-labelledby="link-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Nouvelle analyse</p>
+              <h2 id="link-title">Crée ton Short</h2>
+              <p>Colle le lien de ta vidéo YouTube, puis continue.</p>
+            </div>
+            <span class="step-badge" id="workflow-badge">Étape 1 · Lien</span>
+          </div>
+          <div class="card">
+            <form id="analyze-form" class="form-grid">
+              <label class="field field-wide">Lien YouTube <span class="file-name">(avec sous-titres)</span>
+                <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="url" required>
+              </label>
+              <div class="form-actions field-wide">
+                <button id="continue-btn" class="primary" type="submit">Continuer</button>
+              </div>
+            </form>
+          </div>
+          <div class="subtle-card"><strong>Confidentiel par défaut.</strong><span>Ta vidéo reste sur ton PC ; seul le texte de la transcription est envoyé à Gemini.</span></div>
         </section>
-        <section id="metadata-area" hidden>
-          <h2>Métadonnées du clip</h2>
-          <label class="field">Clip
-            <select id="metadata-clip" aria-label="Clip à modifier"></select>
-          </label>
-          <label class="field">Titre
-            <div style="display: flex; gap: 8px;">
-              <input id="metadata-title" type="text" maxlength="100">
-              <button id="copy-title" class="secondary" type="button">Copier</button>
+
+        <section class="workflow-page" id="workflow-video" data-workflow-page="2" aria-labelledby="video-title" hidden>
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Étape 2</p>
+              <h2 id="video-title">Ajoute ta vidéo</h2>
+              <p>Sélectionne la vidéo source, puis lance l’analyse Gemini.</p>
             </div>
-          </label>
-          <label class="field">Description
-            <div style="display: grid; gap: 8px;">
-              <textarea id="metadata-description" rows="3" maxlength="1000"></textarea>
-              <button id="copy-description" class="secondary" type="button" style="justify-self: start;">Copier</button>
+            <span class="step-badge">Étape 2 · Vidéo</span>
+          </div>
+          <div class="card">
+            <div class="field field-wide">
+              <span>Vidéo source</span>
+              <div id="file-drop" class="file-drop" tabindex="0" role="button" aria-label="Choisir ou déposer une vidéo">
+                <input id="video-file" type="file" accept="video/*" multiple hidden>
+                <button id="choose-video" class="file-button" type="button">Choisir une vidéo</button>
+                <span class="file-name">ou glisse-dépose ta vidéo ici</span>
+                <span id="file-name" class="file-name">Aucun fichier sélectionné</span>
+              </div>
             </div>
-          </label>
-          <label class="field">Hashtags
-            <input id="metadata-hashtags" type="text" placeholder="#Shorts #Astuce">
-          </label>
-          <div class="settings-actions">
-            <button id="save-metadata" class="primary" type="button">Enregistrer dans le plan</button>
+            <form id="video-form" class="form-grid">
+              <label class="field">Durée visée (secondes)
+                <input id="duration" type="number" min="15" max="90" step="5" value="40">
+              </label>
+              <label class="field">Nombre de clips
+                <input id="clip-count" type="number" min="1" max="6" step="1" value="3">
+              </label>
+              <div class="form-actions field-wide">
+                <button id="back-to-link" class="secondary" type="button">Modifier le lien</button>
+                <button id="analyze" class="primary" type="submit" disabled>Analyser avec Gemini</button>
+              </div>
+            </form>
           </div>
         </section>
-        <label id="approve-label" hidden><input id="approve" type="checkbox"> J’ai vérifié les moments proposés</label>
-        <div id="export-area" hidden>
-          <div class="settings-actions">
-            <button id="select-all-clips" class="secondary" type="button">Tout sélectionner</button>
-            <button id="export-all" class="primary" type="button">Tout exporter en 1 clic</button>
-            <button id="save-plan" class="secondary" type="button" disabled>Enregistrer le plan</button>
+
+        <section class="workflow-page" id="workflow-analysis" data-workflow-page="3" aria-labelledby="analysis-title" hidden>
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Analyse Gemini</p>
+              <h2 id="analysis-title">Mes clips</h2>
+              <p>Ajuste les moments, choisis les clips à exporter et valide ta sélection.</p>
+            </div>
+            <span class="step-badge">Étape 3 · Analyse</span>
           </div>
-          <button id="export" class="secondary" type="button" disabled>Exporter au format choisi</button>
-        </div>
-        <div id="outputs"></div>
+          <div class="card" id="clips-card" hidden>
+            <p id="clips-help" class="file-name" hidden>Modifie les temps ou réorganise les clips avant l’export.</p>
+            <div id="timeline" class="timeline" aria-label="Timeline des clips"></div>
+            <ol id="clips"></ol>
+          </div>
+          <div class="empty-note" id="clips-empty-state" hidden><p>Les moments détectés par Gemini apparaîtront ici.</p><button class="secondary" type="button" id="clips-empty-create">Importer une vidéo</button></div>
+          <section id="clip-preview-area" hidden>
+            <h2>Aperçu du segment</h2>
+            <video id="clip-preview" controls playsinline></video>
+          </section>
+          <section id="metadata-area" hidden>
+            <h2>Métadonnées du clip</h2>
+            <label class="field">Clip
+              <select id="metadata-clip" aria-label="Clip à modifier"></select>
+            </label>
+            <label class="field">Titre
+              <div style="display: flex; gap: 8px;">
+                <input id="metadata-title" type="text" maxlength="100">
+                <button id="copy-title" class="secondary" type="button">Copier</button>
+              </div>
+            </label>
+            <label class="field">Description
+              <div style="display: grid; gap: 8px;">
+                <textarea id="metadata-description" rows="3" maxlength="1000"></textarea>
+                <button id="copy-description" class="secondary" type="button" style="justify-self: start;">Copier</button>
+              </div>
+            </label>
+            <label class="field">Hashtags
+              <input id="metadata-hashtags" type="text" placeholder="#Shorts #Astuce">
+            </label>
+            <div class="settings-actions">
+              <button id="save-metadata" class="primary" type="button">Enregistrer dans le plan</button>
+            </div>
+          </section>
+          <label id="approve-label" hidden><input id="approve" type="checkbox"> J’ai vérifié les moments proposés</label>
+          <div id="export-area" hidden>
+            <div class="settings-actions">
+              <button id="select-all-clips" class="secondary" type="button">Tout sélectionner</button>
+              <button id="export-all" class="primary" type="button">Tout exporter en 1 clic</button>
+              <button id="save-plan" class="secondary" type="button" disabled>Enregistrer le plan</button>
+            </div>
+            <button id="export" class="secondary" type="button" disabled>Exporter au format choisi</button>
+          </div>
+          <div id="outputs"></div>
         </section>
       </section>
 
-              <div class="shorts-header" hidden>
-                <p hidden class="file-name">Tes exports verticaux 9:16.</p>
-                <button id="download-shorts" class="file-button" type="button" hidden>Télécharger tout (.zip)</button>
-                <button hidden id="refresh" class="secondary" type="button">Actualiser</button>
+      <section class="tab-panel" id="panel-library" data-tab-panel="library" role="tabpanel" aria-labelledby="tab-create" hidden>
+        <div class="library-grid">
+          <details id="history-library" class="library-section">
+            <summary><span>Historique des exports</span><span id="history-count" class="category-count">0</span></summary>
+            <div class="library-content">
+              <div class="shorts-header">
+                <p id="history-summary" class="file-name">Chargement de l’historique…</p>
+                <button id="refresh-history" class="secondary" type="button">Actualiser</button>
               </div>
-              <p hidden id="shorts-empty" class="file-name" style="display: none !important;">Aucun Short généré.</p>
-              <div hidden id="shorts-grid" class="shorts-grid" style="display: none !important;"></div>
+              <p id="history-empty" class="file-name">Aucun export enregistré.</p>
+              <div id="history-list"></div>
             </div>
           </details>
+          <details id="shorts-library" class="library-section">
+            <summary><span>Mes Shorts générés</span><span id="shorts-count" class="category-count">0</span></summary>
+            <div class="library-content">
+              <div class="shorts-header">
+                <p class="file-name">Tes exports verticaux 9:16.</p>
+                <button id="download-shorts" class="file-button" type="button" hidden>Télécharger tout (.zip)</button>
+                <button id="refresh" class="secondary" type="button">Actualiser</button>
+              </div>
+              <p id="shorts-empty" class="file-name">Aucun Short généré.</p>
+              <div id="shorts-grid" class="shorts-grid"></div>
+            </div>
+          </details>
+          <details id="plans-library" class="library-section">
+            <summary><span>Mes plans de clips</span><span id="plans-count" class="category-count">0</span></summary>
+            <div class="library-content">
+              <div class="shorts-header">
+                <p class="file-name">Retrouve tes analyses enregistrées.</p>
+                <button id="refresh-plans" class="secondary" type="button">Actualiser</button>
+              </div>
+              <p id="plans-empty" class="file-name">Aucun plan enregistré.</p>
+              <div id="plans-grid"></div>
+            </div>
+          </details>
+          <details id="uploads-library" class="library-section">
+            <summary><span>Mes vidéos importées</span><span id="uploads-count" class="category-count">0</span></summary>
+            <div class="library-content">
+              <div class="shorts-header">
+                <p class="file-name">Tes sources réutilisables.</p>
+                <button id="refresh-uploads" class="secondary" type="button">Actualiser</button>
+              </div>
+              <p id="uploads-empty" class="file-name">Aucune vidéo importée.</p>
+              <div id="uploads-grid" class="shorts-grid"></div>
+            </div>
+          </details>
+        </div>
+      </section>
 
       <dialog id="gemini-dialog" aria-labelledby="gemini-dialog-title">
         <div class="settings-content">
@@ -459,6 +533,7 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const form = $('analyze-form');
+    const videoForm = $('video-form');
     const statusBox = $('status');
     const clipsBox = $('clips');
     const clipsCard = $('clips-card');
@@ -517,6 +592,7 @@
     const historySummary = $('history-summary');
     const tabButtons = Array.from(document.querySelectorAll('.tab[data-tab]'));
     const tabPanels = Array.from(document.querySelectorAll('.tab-panel[data-tab-panel]'));
+    const workflowPages = Array.from(document.querySelectorAll('[data-workflow-page]'));
 
     let planId = null;
     let selectedUploadId = null;
@@ -547,19 +623,29 @@
     }
 
     function showStatus(message, isError = false) {
+      statusBox.hidden = false;
       statusBox.textContent = message;
       statusBox.className = isError ? 'status-row error' : 'status-row';
     }
 
     function setWorkflowStep(step) {
-      document.querySelectorAll(".step-indicator[data-step=\"2\"], .step-indicator[data-step=\"3\"]").forEach((ind) => ind.hidden = true);
       document.querySelectorAll('.step-indicator').forEach((indicator) => {
         const number = Number(indicator.dataset.step);
+        indicator.hidden = false;
         indicator.classList.toggle('active', number === step);
         indicator.classList.toggle('done', number < step);
       });
-      const labels = { 1: 'Étape 1 · Importer', 2: 'Étape 2 · Analyser', 3: 'Étape 3 · Exporter' };
+      const labels = { 1: 'Étape 1 · Lien', 2: 'Étape 2 · Vidéo', 3: 'Étape 3 · Analyse' };
       $('workflow-badge').textContent = labels[step] || labels[1];
+    }
+
+    function showWorkflowPage(step) {
+      workflowPages.forEach((page) => {
+        const selected = Number(page.dataset.workflowPage) === step;
+        page.hidden = !selected;
+        page.setAttribute('aria-hidden', String(!selected));
+      });
+      setWorkflowStep(step);
     }
 
     function setGeminiStatus(message, isError = false, success = false) {
@@ -717,7 +803,7 @@
       operationArea.hidden = true;
       operationLabel.textContent = '';
       operationProgress.removeAttribute('value');
-      analyzeButton.disabled = false;
+      analyzeButton.disabled = !selectedUploadId;
       updateExportState();
     }
 
@@ -750,7 +836,6 @@
         timeline.replaceChildren();
         clipsCard.hidden = true;
         clipsEmptyState.hidden = false;
-        setWorkflowStep(1);
       }
       updateExportState();
     }
@@ -983,7 +1068,6 @@
       if (!file || activeOperation) return;
       fileInput.value = '';
       selectedUploadId = null;
-      urlInput.value = '';
       invalidatePlan(true);
       fileName.textContent = `${file.name} (${formatSize(file.size)})`;
       showStatus('Envoi de la vidéo…');
@@ -995,7 +1079,7 @@
         if (!response.ok) throw new Error(data.error || 'Envoi impossible.');
         selectedUploadId = data.uploadId;
         fileName.textContent = data.name;
-        showStatus(`Vidéo prête : ${data.name}`);
+        showStatus(`Vidéo prête : ${data.name}. Clique sur Analyser avec Gemini.`);
         setWorkflowStep(2);
         loadUploads().catch(() => {});
       } catch (error) { if (error.name !== 'AbortError') showStatus(error.message, true); }
@@ -1019,17 +1103,18 @@
       if (files.length) handleVideoFiles(files).catch((error) => showStatus(error.message, true));
     });
 
-    form.addEventListener('submit', async (event) => {
+    form.addEventListener('submit', (event) => {
       event.preventDefault();
       if (activeOperation) return;
       if (!urlInput.value.trim()) { showStatus('Colle d’abord le lien YouTube.', true); return; }
-      if (!selectedUploadId) {
-        document.querySelector('.panel-heading')?.removeAttribute('hidden');
-        document.querySelector('.field.field-wide')?.removeAttribute('hidden');
-        document.querySelector('.subtle-card')?.removeAttribute('hidden');
-        showStatus('Lien enregistré. Étape 2 : choisis ta vidéo source.');
-        return;
-      }
+      showStatus('Lien enregistré. Ajoute maintenant ta vidéo.');
+      showWorkflowPage(2);
+    });
+
+    videoForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (activeOperation) return;
+      if (!selectedUploadId) { showStatus('Choisis d’abord une vidéo.', true); return; }
       const operation = beginOperation('analyze');
       if (!operation) return;
       retryAiButton.hidden = true;
@@ -1045,7 +1130,7 @@
         planDirty = false;
         approve.checked = false;
         renderClips();
-        setWorkflowStep(3);
+        showWorkflowPage(3);
         retryAiButton.hidden = data.retryable !== true;
         showStatus(data.notice || 'Analyse terminée. Vérifie les clips puis exporte.');
         loadPlans().catch(() => {});
@@ -1053,8 +1138,9 @@
       finally { endOperation(operation); }
     });
 
-    retryAiButton.addEventListener('click', () => { if (typeof form.requestSubmit === 'function') form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true })); });
-    $('clips-empty-create').addEventListener('click', () => { showTab('create'); fileInput.click(); });
+    $('back-to-link').addEventListener('click', () => showWorkflowPage(1));
+    retryAiButton.addEventListener('click', () => { if (typeof videoForm.requestSubmit === 'function') videoForm.requestSubmit(); else videoForm.dispatchEvent(new Event('submit', { cancelable: true })); });
+    $('clips-empty-create').addEventListener('click', () => { showTab('create'); showWorkflowPage(2); fileInput.click(); });
     savePlanButton.addEventListener('click', async () => { try { await saveCurrentPlan(); } catch (error) { showStatus(error.message, true); } });
 
     async function loadPlans() {
@@ -1108,7 +1194,7 @@
       planDuration = Number(plan.duration) || Math.max(0, ...currentClips.map((clip) => Number(clip.end) || 0));
       planDirty = false;
       renderClips();
-      setWorkflowStep(3);
+      showWorkflowPage(3);
       showTab('create');
       showStatus(`Plan ouvert : ${plan.name}.`);
     }
@@ -1183,7 +1269,8 @@
           fileName.textContent = video.name;
           invalidatePlan(true);
           showTab('create');
-          setWorkflowStep(2);
+          showWorkflowPage(2);
+          analyzeButton.disabled = false;
           showStatus(`Vidéo prête : ${video.name}`);
         });
         const remove = document.createElement('button');
@@ -1344,27 +1431,9 @@
     });
 
     showTab('create');
-    setWorkflowStep(1);
+    showWorkflowPage(1);
     loadGeminiSettings().catch((error) => setGeminiStatus(error.message, true));
     Promise.allSettled([loadPlans(), loadShorts(), loadUploads(), loadHistory()]);
   </script>
-
-<style>
-  @keyframes rotatingBorder {
-    0% { border-color: rgba(139, 92, 246, 0.8); box-shadow: 0 0 10px rgba(139, 92, 246, 0.4); }
-    25% { border-color: rgba(34, 211, 238, 0.8); box-shadow: 0 0 15px rgba(34, 211, 238, 0.5); }
-    50% { border-color: rgba(139, 92, 246, 0.8); box-shadow: 0 0 10px rgba(139, 92, 246, 0.4); }
-    75% { border-color: rgba(34, 211, 238, 0.8); box-shadow: 0 0 15px rgba(34, 211, 238, 0.5); }
-    100% { border-color: rgba(139, 92, 246, 0.8); box-shadow: 0 0 10px rgba(139, 92, 246, 0.4); }
-  }
-  #analyze-form {
-    animation: rotatingBorder 3s ease-in-out infinite;
-    border-radius: 12px;
-  }
-  #continue-btn:hover {
-    transform: scale(1.05);
-    box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
-  }
-</style>
 </body>
 </html>
