@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { normalizePlanClips } from '../lib/clips.js';
+import { createPlan, getPlan, updatePlan } from '../lib/plans.js';
 
 test('les métadonnées sont normalisées et persistées avec le plan', async () => {
   const clips = normalizePlanClips([{
