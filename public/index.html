@@ -80,18 +80,6 @@
     }
     h1 { margin: 0; font-size: 1.6rem; letter-spacing: -.04em; }
     .brand p { margin: 4px 0 0; color: #c4cee3; font-size: .9rem; }
-    .local-badge {
-      position: relative;
-      z-index: 1;
-      padding: 7px 11px;
-      border: 1px solid rgba(34, 211, 238, .25);
-      border-radius: 999px;
-      color: #a5f3fc;
-      background: rgba(8, 13, 26, .35);
-      font-size: .78rem;
-      font-weight: 700;
-      white-space: nowrap;
-    }
     .tab-nav {
       display: flex;
       gap: 6px;
@@ -298,7 +286,6 @@
     @media (max-width: 700px) {
       body { padding: 18px 10px 28px; }
       .app-header { align-items: flex-start; padding: 20px; }
-      .local-badge { display: none; }
       .tab-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
       .tab { padding: 10px 8px; }
       .panel-heading { align-items: flex-start; }
@@ -321,7 +308,6 @@
           <p>Transforme tes vidéos en Shorts.</p>
         </div>
       </div>
-      <span class="local-badge">Local · Gemini cloud</span>
       <div class="gemini-status-indicator" id="gemini-header-indicator">
         <span class="gemini-status-text" id="gemini-header-text">Clé API non configurée</span>
         <button class="secondary small-button" id="manage-gemini-key" type="button">Configurer la clé API</button>
